@@ -1,0 +1,2998 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>工时记录</title>
+<meta name="theme-color" content="#F5A623">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="工时">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png">
+<link rel="icon" href="./icon-192.png">
+<style>
+/* ============ 颜色与主题变量（跟随系统深浅色） ============ */
+:root{
+  --bg:#F2F2F7; --bg2:#FFFFFF; --card:#FFFFFF; --text:#1C1C1E; --sub:#8E8E93;
+  --line:#E5E5EA; --line2:#D1D1D6;
+  --primary:#F5A623; --primary-weak:#FDF1DC; --primary-text:#8A5A00;
+  --success:#34C759; --rest:#E5E5EA; --rest-text:#6B6B70;
+  --unemp:#8E8E93; --leave:#007AFF; --leave-weak:#E4F0FF;
+  --danger:#FF3B30; --danger-weak:#FFECEB;
+  --shadow:0 1px 4px rgba(0,0,0,.06);
+  --radius:12px;
+  --strip:repeating-linear-gradient(45deg,rgba(255,255,255,.28) 0 6px,rgba(255,255,255,0) 6px 12px);
+}
+/* 自动模式：跟随系统，但用户手动选了浅色时不被覆盖 */
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#000000; --bg2:#121214; --card:#1C1C1E; --text:#FFFFFF; --sub:#9A9AA0;
+    --line:#2C2C2E; --line2:#3A3A3C;
+    --primary:#F5A623; --primary-weak:#3A2C12; --primary-text:#F7C670;
+    --success:#30D158; --rest:#2C2C2E; --rest-text:#A0A0A6;
+    --unemp:#636366; --leave:#0A84FF; --leave-weak:#12263D;
+    --danger:#FF453A; --danger-weak:#3A1B19;
+    --shadow:0 1px 4px rgba(0,0,0,.5);
+    --strip:repeating-linear-gradient(45deg,rgba(255,255,255,.10) 0 6px,rgba(255,255,255,0) 6px 12px);
+  }
+}
+/* 手动深色：无条件覆盖系统 */
+:root[data-theme="dark"]{
+  --bg:#000000; --bg2:#121214; --card:#1C1C1E; --text:#FFFFFF; --sub:#9A9AA0;
+  --line:#2C2C2E; --line2:#3A3A3C;
+  --primary:#F5A623; --primary-weak:#3A2C12; --primary-text:#F7C670;
+  --success:#30D158; --rest:#2C2C2E; --rest-text:#A0A0A6;
+  --unemp:#636366; --leave:#0A84FF; --leave-weak:#12263D;
+  --danger:#FF453A; --danger-weak:#3A1B19;
+  --shadow:0 1px 4px rgba(0,0,0,.5);
+  --strip:repeating-linear-gradient(45deg,rgba(255,255,255,.10) 0 6px,rgba(255,255,255,0) 6px 12px);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0;background:var(--bg);color:var(--text);
+  font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+  font-size:15px;line-height:1.45;
+  padding-bottom:calc(64px + env(safe-area-inset-bottom));
+  overscroll-behavior-y:none;
+}
+button,input,select,textarea{font-family:inherit;font-size:15px;color:inherit}
+button{cursor:pointer;border:0;background:none}
+a{color:var(--primary)}
+
+/* ============ 顶栏 ============ */
+.topbar{
+  position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;
+  gap:10px;padding:10px 14px;padding-top:calc(10px + env(safe-area-inset-top));
+  background:var(--bg);
+}
+.topbar .brand{font-size:17px;font-weight:700;letter-spacing:.5px}
+.pill{
+  display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0 12px;border-radius:999px;
+  background:var(--primary-weak);color:var(--primary-text);font-size:13px;font-weight:600;
+}
+.topbar .right{font-size:13px;color:var(--sub);display:flex;align-items:center;gap:8px}
+.update-bar{
+  display:none;padding:9px 14px;background:var(--primary);color:#fff;font-size:13px;
+  align-items:center;justify-content:space-between;
+}
+.update-bar.on{display:flex}
+
+/* ============ 页面容器 ============ */
+.page{display:none;padding:0 14px 24px}
+.page.active{display:block}
+
+/* ============ 底部 Tab ============ */
+.tabbar{
+  position:fixed;left:0;right:0;bottom:0;z-index:30;display:flex;
+  background:var(--card);border-top:1px solid var(--line);
+  padding-bottom:env(safe-area-inset-bottom);
+  box-shadow:0 -2px 10px rgba(0,0,0,.04);
+}
+.tabbar button{
+  flex:1;min-height:54px;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:2px;color:var(--sub);font-size:12px;font-weight:600;position:relative;
+}
+.tabbar button::before{
+  content:'';width:18px;height:2px;border-radius:2px;background:transparent;margin-bottom:4px;
+}
+.tabbar button.on{color:var(--primary-text)}
+.tabbar button.on::before{background:var(--primary)}
+.tabbar button span{line-height:1.2}
+.section-title{font-size:13px;color:var(--sub);margin:16px 4px 8px;font-weight:600}
+.section-title:first-child{margin-top:4px}
+
+/* ============ 卡片 ============ */
+.card{background:var(--card);border-radius:var(--radius);padding:14px;margin-bottom:12px;box-shadow:var(--shadow)}
+.card.tight{padding:10px 12px}
+.card-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.card-head h3{margin:0;font-size:15px;font-weight:600}
+.card-head .hint{font-size:12px;color:var(--sub)}
+
+/* ============ 今日大标题 ============ */
+.hero{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;margin:6px 4px 12px}
+.hero .day{font-size:34px;font-weight:700;line-height:1.1}
+.hero .meta{font-size:13px;color:var(--sub);text-align:right}
+.big-num{font-variant-numeric:tabular-nums}
+
+/* ============ 状态按钮 ============ */
+.seg{display:flex;gap:8px}
+.seg button{
+  flex:1;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg2);
+  font-size:14px;color:var(--text);
+}
+.seg button.on{background:var(--primary);border-color:var(--primary);color:#fff;font-weight:600}
+.seg.leave button.on{background:var(--leave);border-color:var(--leave)}
+.seg.rest button.on{background:var(--rest);border-color:var(--rest);color:var(--rest-text)}
+
+/* ============ 表单 ============ */
+.row{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.row:last-child{margin-bottom:0}
+.row > label{flex:0 0 88px;font-size:14px;color:var(--sub)}
+.row .grow{flex:1;min-width:0}
+input[type=time],input[type=date],input[type=month],input[type=number],input[type=text],input[type=password],select,textarea{
+  width:100%;min-height:44px;padding:9px 10px;border:1px solid var(--line);border-radius:10px;
+  background:var(--bg2);color:var(--text);appearance:none;-webkit-appearance:none;
+}
+input[type=number]{-moz-appearance:textfield}
+textarea{min-height:120px;line-height:1.5;resize:vertical}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--primary)}
+select{
+  background-image:linear-gradient(45deg,transparent 50%,var(--sub) 50%),linear-gradient(135deg,var(--sub) 50%,transparent 50%);
+  background-position:calc(100% - 16px) 19px,calc(100% - 11px) 19px;
+  background-size:5px 5px,5px 5px;background-repeat:no-repeat;padding-right:30px;
+}
+.inline{display:flex;gap:8px;align-items:center}
+.inline > *{min-width:0}
+.hint{font-size:12px;color:var(--sub)}
+.err-text{font-size:12px;color:var(--danger)}
+.ok-text{font-size:12px;color:var(--success)}
+
+/* ============ 按钮 ============ */
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  min-height:44px;padding:0 16px;border-radius:10px;background:var(--bg2);border:1px solid var(--line);
+  font-size:15px;color:var(--text);
+}
+.btn.primary{background:var(--primary);border-color:var(--primary);color:#fff;font-weight:600}
+.btn.ghost{background:transparent}
+.btn.danger{background:var(--danger);border-color:var(--danger);color:#fff}
+.btn.danger-ghost{color:var(--danger);border-color:var(--danger);background:transparent}
+.btn.block{display:flex;width:100%}
+.btn.sm{min-height:36px;padding:0 12px;font-size:13px;border-radius:8px}
+.btn[disabled]{opacity:.45}
+.btn-row{display:flex;gap:10px;margin-top:12px}
+.btn-row .btn{flex:1}
+
+/* ============ 时间条目 ============ */
+.ent{display:flex;gap:6px;align-items:center;margin-bottom:8px}
+.ent .t{flex:1;min-width:0}
+.ent .x{flex:0 0 40px;min-height:44px;color:var(--danger);font-size:18px;border-radius:8px;background:var(--bg2);border:1px solid var(--line)}
+.ent .no{flex:0 0 18px;font-size:12px;color:var(--sub)}
+
+/* ============ 汇总条 ============ */
+.sum{display:flex;gap:8px;margin-top:10px}
+.sum .item{flex:1;background:var(--bg);border-radius:10px;padding:9px 10px;text-align:center}
+.sum .item .k{font-size:11px;color:var(--sub)}
+.sum .item .v{font-size:17px;font-weight:700;font-variant-numeric:tabular-nums;margin-top:2px}
+.sum .item .v.p{color:var(--primary-text)}
+
+/* ============ 提示条 ============ */
+.banner{
+  display:flex;gap:8px;align-items:center;border-radius:10px;padding:10px 12px;font-size:13px;margin-bottom:12px;
+  background:var(--danger-weak);color:var(--danger);
+}
+.banner.warn{background:var(--primary-weak);color:var(--primary-text)}
+.banner.info{background:var(--leave-weak);color:var(--leave)}
+
+/* ============ 日历 ============ */
+.cal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.cal-head .ym{font-size:17px;font-weight:700}
+.cal-week{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-bottom:6px}
+.cal-week div{text-align:center;font-size:11px;color:var(--sub);padding:2px 0}
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.cell{
+  min-height:46px;border-radius:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  font-size:12px;border:1px solid transparent;background:var(--bg2);color:var(--text);padding:2px 0;
+}
+.cell .d{font-size:12px;font-weight:600;line-height:1.1}
+.cell .h{font-size:10px;line-height:1.2;margin-top:1px}
+.cell.empty{background:transparent;border-color:transparent;pointer-events:none}
+.cell.work{background:var(--primary);color:#fff}
+.cell.work .h{color:rgba(255,255,255,.92)}
+.cell.rest{background:var(--rest);color:var(--rest-text)}
+.cell.unemp{background:var(--unemp);color:#fff;background-image:var(--strip)}
+.cell.leave{background:var(--leave);color:#fff}
+.cell.future{background:transparent;border:1px dashed var(--line2);color:var(--sub)}
+.cell.holiday{outline:2px solid var(--danger);outline-offset:-2px}
+.cell.today{box-shadow:0 0 0 2px var(--text) inset}
+.legend{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px;font-size:11px;color:var(--sub)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
+
+/* ============ 表格 ============ */
+.table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:8px 6px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}
+th{color:var(--sub);font-weight:600;font-size:12px}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+tr:last-child td{border-bottom:0}
+tr.total td{font-weight:700}
+
+/* ============ 列表行 ============ */
+.li{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.li:last-child{border-bottom:0;padding-bottom:0}
+.li:first-child{padding-top:0}
+.li .grow{flex:1;min-width:0}
+.li .t1{font-size:14px}
+.li .t2{font-size:12px;color:var(--sub);margin-top:2px;word-break:break-all}
+.empty{padding:24px 10px;text-align:center;color:var(--sub);font-size:13px}
+
+/* ============ 开关 ============ */
+.switch{position:relative;width:52px;height:32px;flex:0 0 52px;border-radius:999px;background:var(--line2);transition:.2s}
+.switch.on{background:var(--success)}
+.switch::after{content:"";position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;background:#fff;transition:.2s;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+.switch.on::after{transform:translateX(20px)}
+
+/* ============ 折叠面板 ============ */
+.acc{border-bottom:1px solid var(--line)}
+.acc:last-child{border-bottom:0}
+.acc > .hd{display:flex;align-items:center;justify-content:space-between;min-height:48px;padding:0 2px;font-size:14px;font-weight:600}
+.acc > .hd .ar{color:var(--sub);font-size:12px;transition:.2s}
+.acc.open > .hd .ar{transform:rotate(90deg)}
+.acc > .bd{display:none;padding:0 2px 12px}
+.acc.open > .bd{display:block}
+
+/* ============ Tab 页签（导入结果） ============ */
+.tabs{display:flex;gap:6px;background:var(--bg);padding:4px;border-radius:10px;margin-bottom:10px}
+.tabs button{flex:1;min-height:38px;border-radius:8px;font-size:13px;color:var(--sub)}
+.tabs button.on{background:var(--card);color:var(--text);font-weight:600;box-shadow:var(--shadow)}
+
+/* ============ 弹窗（遮罩 + 底部抽屉） ============ */
+.mask{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:60;opacity:0;pointer-events:none;transition:opacity .2s}
+.mask.on{opacity:1;pointer-events:auto}
+.drawer{
+  position:fixed;left:0;right:0;bottom:0;z-index:61;background:var(--card);
+  border-radius:16px 16px 0 0;max-height:88vh;display:flex;flex-direction:column;
+  transform:translateY(102%);transition:transform .25s cubic-bezier(.3,.8,.4,1);
+}
+.drawer.on{transform:translateY(0)}
+.drawer .dh{padding:12px 16px 10px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between}
+.drawer .dh .ttl{font-size:16px;font-weight:700}
+.drawer .dh .x{font-size:20px;color:var(--sub);width:36px;height:36px;border-radius:50%}
+.drawer .db{padding:14px 16px;overflow-y:auto;-webkit-overflow-scrolling:touch;flex:1}
+.drawer .df{padding:12px 16px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--line);display:flex;gap:10px}
+.drawer .df .btn{flex:1}
+.center-modal{
+  position:fixed;left:50%;top:50%;transform:translate(-50%,-50%) scale(.96);z-index:62;
+  width:86%;max-width:360px;background:var(--card);border-radius:14px;padding:18px;
+  opacity:0;pointer-events:none;transition:.18s;
+}
+.center-modal.on{opacity:1;pointer-events:auto;transform:translate(-50%,-50%) scale(1)}
+.center-modal h4{margin:0 0 8px;font-size:16px}
+.center-modal p{margin:0;font-size:14px;color:var(--sub);line-height:1.5}
+
+/* ============ Toast ============ */
+.toast-wrap{position:fixed;left:50%;top:16%;transform:translateX(-50%);z-index:99;display:flex;flex-direction:column;gap:8px;align-items:center;pointer-events:none;width:100%}
+.toast{background:rgba(0,0,0,.84);color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;max-width:84vw;text-align:center;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+.toast.ok{background:var(--success)}
+.toast.err{background:var(--danger)}
+.toast.info{background:rgba(60,60,67,.92)}
+@keyframes tin{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+.toast{animation:tin .18s ease-out}
+
+/* ============ 锁屏 ============ */
+.lock{position:fixed;inset:0;z-index:200;background:var(--bg);display:none;flex-direction:column;align-items:center;justify-content:center;padding:24px;padding-bottom:calc(24px + env(safe-area-inset-bottom))}
+.lock.on{display:flex}
+.lock .ttl{font-size:17px;font-weight:700;margin-bottom:6px}
+.lock .sub{font-size:13px;color:var(--sub);margin-bottom:22px}
+.dots{display:flex;gap:14px;margin-bottom:26px}
+.dots i{width:13px;height:13px;border-radius:50%;border:1.5px solid var(--sub)}
+.dots i.f{background:var(--text);border-color:var(--text)}
+.keypad{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;width:100%;max-width:300px}
+.keypad button{height:62px;border-radius:50%;background:var(--card);font-size:22px;font-weight:500;box-shadow:var(--shadow)}
+.keypad button.fn{background:transparent;box-shadow:none;font-size:14px;color:var(--sub)}
+.lock .warn-msg{font-size:13px;color:var(--danger);height:18px;margin-top:14px}
+
+/* ============ 导入结果行 ============ */
+.res-row{display:flex;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);align-items:flex-start}
+.res-row:last-child{border-bottom:0}
+.res-row .cb{flex:0 0 22px;padding-top:2px}
+.res-row .cb input{width:20px;height:20px;min-height:0;accent-color:var(--primary)}
+.res-row .main{flex:1;min-width:0}
+.res-row .l1{font-size:14px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.res-row .l2{font-size:12px;color:var(--sub);margin-top:3px;word-break:break-all}
+.badge{display:inline-block;padding:1px 6px;border-radius:6px;font-size:11px;background:var(--bg);color:var(--sub);border:1px solid var(--line)}
+.badge.ok{background:var(--success);color:#fff;border-color:var(--success)}
+.badge.warn{background:var(--primary-weak);color:var(--primary-text);border-color:transparent}
+.badge.err{background:var(--danger-weak);color:var(--danger);border-color:transparent}
+
+/* ============ 打印（导出 PDF） ============ */
+@media print{
+  body{background:#fff;color:#000;padding:0}
+  .topbar,.tabbar,.mask,.drawer,.center-modal,.toast-wrap,.update-bar,.no-print{display:none !important}
+  .page{display:none !important;padding:0}
+  body[data-print="stats"] #page-stats{display:block !important}
+  .card{box-shadow:none;border:1px solid #ddd;page-break-inside:avoid}
+  table{font-size:11px}
+  .stat-actions{display:none !important}
+}
+</style>
+</head>
+<body>
+<!-- ================= 顶栏 ================= -->
+<div class="topbar">
+  <div class="brand">工时记录</div>
+  <div class="right">
+    <button class="pill" id="mode-pill" onclick="toggleMode()">计时制</button>
+    <span id="top-right-label">--</span>
+  </div>
+</div>
+<div class="update-bar" id="update-bar">
+  <span>有新版本可用</span>
+  <button class="btn sm" style="background:#fff;color:#8A5A00;border:0" onclick="applyUpdate()">点击更新</button>
+</div>
+
+<!-- ================= 今日 ================= -->
+<section class="page active" id="page-today">
+  <div id="today-banner"></div>
+  <div class="hero">
+    <div>
+      <div class="day big-num" id="today-date">--</div>
+      <div class="hint" id="today-week">--</div>
+    </div>
+    <div class="meta" id="today-meta"></div>
+  </div>
+  <div class="card">
+    <div class="card-head"><h3>今天的记录</h3><span class="hint" id="today-src"></span></div>
+    <div id="today-form"></div>
+    <div class="btn-row">
+      <button class="btn primary" onclick="saveToday()">保存</button>
+      <button class="btn ghost" onclick="resetTodayForm()">重置</button>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-head"><h3>快速补录</h3><span class="hint">选日期后在该日详情里填写</span></div>
+    <div class="row" style="margin-bottom:0">
+      <label>补录日期</label>
+      <div class="grow"><input type="date" id="quick-date" onchange="openQuickBackfill(this.value)"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 日历 ================= -->
+<section class="page" id="page-calendar">
+  <div class="card">
+    <div class="cal-head">
+      <button class="btn sm" onclick="calShift(-1)">上月</button>
+      <div class="ym" id="cal-ym">--</div>
+      <div class="inline">
+        <button class="btn sm" onclick="calToday()">今天</button>
+        <button class="btn sm" onclick="calShift(1)">下月</button>
+      </div>
+    </div>
+    <div class="cal-week" id="cal-week"></div>
+    <div class="cal-grid" id="cal-grid"></div>
+    <div class="legend">
+      <span><i style="background:var(--primary)"></i>工作</span>
+      <span><i style="background:var(--rest)"></i>休息</span>
+      <span><i style="background:var(--unemp)"></i>待业</span>
+      <span><i style="background:var(--leave)"></i>请假</span>
+      <span><i style="border:1px dashed var(--line2)"></i>未来</span>
+    </div>
+    <div class="sum" id="cal-sum"></div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h3>整月填充</h3></div>
+    <div class="row">
+      <label>填充范围</label>
+      <div class="grow">
+        <select id="fill-scope" onchange="onFillScopeChange(this.value)">
+          <option value="all">整月</option>
+          <option value="mon-fri">仅周一至周五</option>
+          <option value="mon-sat">仅周一至周六</option>
+        </select>
+      </div>
+    </div>
+    <div class="hint" id="fill-preview" style="margin:6px 0 10px"></div>
+    <div class="btn-row" style="margin-top:0">
+      <button class="btn primary" onclick="fillMonth()">填充这个月</button>
+      <button class="btn danger-ghost" onclick="clearMonth()">清空这个月</button>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 统计 ================= -->
+<section class="page" id="page-stats">
+  <div class="card">
+    <div class="row">
+      <label>范围</label>
+      <div class="grow inline">
+        <select id="stat-employer" onchange="setStatEmp(this.value)"></select>
+      </div>
+    </div>
+    <div class="row" style="margin-bottom:0">
+      <label>月份</label>
+      <div class="grow"><input type="month" id="stat-month" onchange="setStatMonth(this.value)"></div>
+    </div>
+  </div>
+  <div id="stat-body"></div>
+</section>
+
+<!-- ================= 导入 ================= -->
+<section class="page" id="page-import">
+  <div class="card">
+    <div class="card-head"><h3>从旧便签导入</h3><span class="hint">整段粘贴即可</span></div>
+    <div class="hint" style="margin-bottom:10px">
+      支持形如「7.23&nbsp;&nbsp;四&nbsp;&nbsp;12&nbsp;&nbsp;8-20」「8.1&nbsp;&nbsp;六&nbsp;&nbsp;12&nbsp;&nbsp;8-20&nbsp;&nbsp;扫地」的便签行；月份标题行「七月&nbsp;&nbsp;86.5」「十月」会被识别为月合计核对点。
+    </div>
+    <div class="acc" id="import-help">
+      <div class="hd" onclick="toggleAcc('import-help')"><span>支持的格式示例</span><span class="ar">›</span></div>
+      <div class="bd">
+        <pre class="hint" style="white-space:pre-wrap;margin:0;font-family:ui-monospace,Menlo,Consolas,monospace;line-height:1.6">井上华翔
+七月   86.5
+7.23    四     12     8-20
+7.24    五     12     8-20
+7.25    六     休
+7.26    日      9      8-17
+7.27    一     12     8-20           漏打上班卡
+7.29    三     9.5    8-17:30
+9.9      三      5.5       12-17.30
+9.25     五       休                   中秋       215
+十月
+日期	星期	时间	时间范围	备注
+10.13	二	9-2	8-17	扫地（电动车没电晚两个小时去）</pre>
+      </div>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <label>年份</label>
+      <div class="grow"><select id="import-year" onchange="renderImportYearHint()"></select></div>
+    </div>
+    <label class="hint" style="display:block;margin:10px 0 6px">粘贴便签内容</label>
+    <textarea id="import-text" placeholder="把便签内容整段粘进来"></textarea>
+    <div class="btn-row">
+      <button class="btn primary" onclick="doParse()" id="btn-parse">解析</button>
+      <button class="btn ghost" onclick="clearImportText()">清空文本</button>
+    </div>
+    <div class="hint" id="import-progress" style="margin-top:8px"></div>
+  </div>
+  <div id="import-result"></div>
+</section>
+
+<!-- ================= 设置 ================= -->
+<section class="page" id="page-settings">
+  <div id="settings-body"></div>
+</section>
+
+<!-- ================= 底部 Tab ================= -->
+<nav class="tabbar" id="tabbar">
+  <button data-tab="today" class="on" onclick="switchTab('today')"><span>今日</span></button>
+  <button data-tab="calendar" onclick="switchTab('calendar')"><span>日历</span></button>
+  <button data-tab="stats" onclick="switchTab('stats')"><span>统计</span></button>
+  <button data-tab="import" onclick="switchTab('import')"><span>导入</span></button>
+  <button data-tab="settings" onclick="switchTab('settings')"><span>设置</span></button>
+</nav>
+
+<!-- ================= 弹层 ================= -->
+<div class="mask" id="mask" onclick="onMaskClick()"></div>
+<div class="drawer" id="drawer">
+  <div class="dh"><div class="ttl" id="drawer-title">标题</div><button class="x" onclick="closeDrawer()">×</button></div>
+  <div class="db" id="drawer-body"></div>
+  <div class="df" id="drawer-footer"></div>
+</div>
+<div class="center-modal" id="center-modal">
+  <h4 id="cm-title">提示</h4>
+  <p id="cm-msg"></p>
+  <div class="btn-row"><button class="btn" id="cm-cancel" onclick="cmResolve(false)">取消</button><button class="btn primary" id="cm-ok" onclick="cmResolve(true)">确定</button></div>
+</div>
+<div class="toast-wrap" id="toast-wrap"></div>
+
+<!-- ================= 锁屏 ================= -->
+<div class="lock" id="lock-screen">
+  <div class="ttl">输入数字锁</div>
+  <div class="sub" id="lock-sub">请输入 PIN 解锁</div>
+  <div class="dots" id="lock-dots"></div>
+  <div class="keypad" id="lock-keypad"></div>
+  <div class="warn-msg" id="lock-warn"></div>
+</div>
+
+<script>
+'use strict';
+/* ==========================================================================
+   工时记录 PWA（单文件应用）
+   分区索引：
+     0. 工具函数
+     1. 本地存储与数据模型
+     2. 状态推导（在职 / 待业 / 休息 / 工作 / 请假 / 未来）
+     3. 薪资计算（计时制 / 月薪制）
+     4. 通用 UI 原语（toast / 抽屉 / 页面内确认框）
+     5. 便签解析器
+     6. 今日页
+     7. 日历页
+     8. 统计页
+     9. 导入页
+    10. 设置页
+    11. 快照 / 备份 / 锁屏 / 启动
+   ========================================================================== */
+
+/* ============================ 0. 工具函数 ============================ */
+var $ = function (sel, root) { return (root || document).querySelector(sel); };
+var $$ = function (sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); };
+function pad2(n) { return n < 10 ? '0' + n : '' + n; }
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+var WEEK_CN = ['日', '一', '二', '三', '四', '五', '六'];
+
+/* 本地时区日期字符串 YYYY-MM-DD（禁止用 toISOString，避免 UTC 偏移错日） */
+function dateToStr(d) { return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
+function todayStr() { return dateToStr(new Date()); }
+function strToDate(s) { var p = s.split('-'); return new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2])); }
+function weekdayOf(s) { return strToDate(s).getDay(); }
+function addDays(s, n) { var d = strToDate(s); d.setDate(d.getDate() + n); return dateToStr(d); }
+function daysInMonth(y, m) { return new Date(y, m, 0).getDate(); }   /* m: 1-12 */
+function ymOf(s) { return s.slice(0, 7); }
+function ymNow() { return todayStr().slice(0, 7); }
+function ymText(ym) { var p = ym.split('-'); return Number(p[0]) + '年' + Number(p[1]) + '月'; }
+function dateText(s) { var p = s.split('-'); return Number(p[1]) + '月' + Number(p[2]) + '日'; }
+function weekText(s) { return '星期' + WEEK_CN[weekdayOf(s)]; }
+
+/* 时间字符串 HH:MM <-> 分钟数 */
+function timeToMin(t) {
+  if (!t) return null;
+  var m = /^(\d{1,2}):(\d{2})$/.exec(String(t).trim());
+  if (!m) return null;
+  var h = Number(m[1]), mi = Number(m[2]);
+  if (h > 23 || mi > 59) return null;
+  return h * 60 + mi;
+}
+function minToTime(m) {
+  m = ((Math.round(m) % 1440) + 1440) % 1440;
+  return pad2(Math.floor(m / 60)) + ':' + pad2(m % 60);
+}
+/* 数字美化：12 → "12"，9.5 → "9.5"，9.50 → "9.5" */
+function trimNum(n) {
+  if (!isFinite(n)) return '0';
+  var v = Math.round(n * 100) / 100;
+  return String(v);
+}
+/* 分钟 → 小时文本 */
+function minToHoursText(min) { return trimNum(min / 60); }
+/* 金额文本（小数位可在设置里改） */
+function moneyText(n) {
+  var d = (DB && DB.settings && typeof DB.settings.wageDecimals === 'number') ? DB.settings.wageDecimals : 2;
+  if (!isFinite(n)) n = 0;
+  return n.toFixed(d);
+}
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+    return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
+  });
+}
+function clone(o) { return JSON.parse(JSON.stringify(o)); }
+function sortByFrom(arr) { return (arr || []).slice().sort(function (a, b) { return a.from < b.from ? -1 : (a.from > b.from ? 1 : 0); }); }
+
+/* ============================ 1. 本地存储与数据模型 ============================ */
+var KEY_DATA = 'worklog:data';
+var KEY_SNAP = 'worklog:snapshots';
+var KEY_LOCK = 'worklog:lock';
+
+function defaultSettings() {
+  return {
+    mode: 'hourly',                    // hourly | monthly
+    theme: 'auto',                     // auto=跟随系统 | light | dark
+    standardHours: 8,                  // 标准工时（判加班基准）
+    defaultShift: { start: '08:00', end: '20:00', breakMinutes: 0 },
+    firstDayOfWeek: 1,                 // 1=周一, 0=周日
+    leaveStartOffset: 1,               // 离职生效偏移天数：0=当日, 1=次日
+    autoRestEnabled: true,             // 在职期间空缺日自动记休息
+    allowFutureInput: false,
+    maxDailyHoursWarn: 16,
+    wageDecimals: 2,
+    importConflictRule: 'span',        // span=时段优先, hours=工时列优先
+    importAutoDeductLate: false,
+    importSkipExisting: true,
+    importVerifyCumulative: true,
+    weekStartForFill: 'all',
+    weekendIsOvertime: true,           // 周末是否算加班日
+    otByStandard: true,                // 加班起算门槛：超出标准工时即算
+    paidLeaveCountsIncome: false,      // 计时制下带薪假是否计收入
+    snapshotLimit: 10,
+    backupRemindDays: 30
+  };
+}
+
+function defaultDB() {
+  var t = todayStr();
+  var start = '2026-07-23';
+  var empId = uid();
+  return {
+    version: 1,
+    meta: { createdAt: Date.now(), lastModified: Date.now(), lastExportAt: null },
+    settings: defaultSettings(),
+    employers: [{ id: empId, name: '井上华翔', startDate: start, endDate: null }],
+    employPeriods: [{ id: uid(), employerId: empId, start: start, end: null }],
+    days: {},
+    holidays: {},
+    wageHourly: {
+      rates: [{ from: start, hourly: 20 }],
+      ot: {
+        weekday: { enabled: true, rate: 0, from: start },
+        weekend: { enabled: true, rate: 0, from: start },
+        holiday: { enabled: true, rate: 0, from: start }
+      }
+    },
+    wageMonthly: {
+      salaries: [{ from: start, monthly: 5000 }],
+      dayDivisorMode: 'fixed21.75',
+      customDivisor: 22,
+      leaveTypes: [
+        { id: 'lt-shi', name: '事假', deductRatio: 1.0 },
+        { id: 'lt-bing', name: '病假', deductRatio: 0.5 },
+        { id: 'lt-nian', name: '年假', deductRatio: 0 },
+        { id: 'lt-tiao', name: '调休', deductRatio: 0 },
+        { id: 'lt-qi', name: '其他', deductRatio: 0 }
+      ],
+      otUnit: 'fixed',
+      otFixed: 0,
+      otRatio: 150
+    }
+  };
+}
+
+/* 旧数据兼容：补齐缺失字段，避免升级后报错 */
+function migrate(d) {
+  if (!d || typeof d !== 'object') return defaultDB();
+  var s = Object.assign(defaultSettings(), d.settings || {});
+  s.defaultShift = Object.assign({ start: '08:00', end: '20:00', breakMinutes: 0 }, s.defaultShift || {});
+  d.settings = s;
+  d.meta = Object.assign({ createdAt: Date.now(), lastModified: Date.now(), lastExportAt: null }, d.meta || {});
+  d.employers = Array.isArray(d.employers) ? d.employers : [];
+  d.employPeriods = Array.isArray(d.employPeriods) ? d.employPeriods : [];
+  d.days = d.days && typeof d.days === 'object' ? d.days : {};
+  d.holidays = d.holidays && typeof d.holidays === 'object' ? d.holidays : {};
+  if (!d.wageHourly || !Array.isArray(d.wageHourly.rates)) {
+    d.wageHourly = { rates: [{ from: todayStr(), hourly: 20 }], ot: {} };
+  }
+  var t = d.wageHourly.rates.length ? d.wageHourly.rates[0].from : todayStr();
+  d.wageHourly.ot = d.wageHourly.ot || {};
+  ['weekday', 'weekend', 'holiday'].forEach(function (k) {
+    if (!d.wageHourly.ot[k]) d.wageHourly.ot[k] = { enabled: false, rate: 0, from: t };
+    if (typeof d.wageHourly.ot[k].rate !== 'number') d.wageHourly.ot[k].rate = 0;
+    if (!d.wageHourly.ot[k].from) d.wageHourly.ot[k].from = t;
+  });
+  if (!d.wageMonthly) {
+    d.wageMonthly = { salaries: [{ from: todayStr(), monthly: 5000 }], dayDivisorMode: 'fixed21.75', customDivisor: 22, leaveTypes: defaultDB().wageMonthly.leaveTypes, otUnit: 'fixed', otFixed: 0, otRatio: 150 };
+  }
+  if (!Array.isArray(d.wageMonthly.salaries) || !d.wageMonthly.salaries.length) {
+    d.wageMonthly.salaries = [{ from: todayStr(), monthly: 5000 }];
+  }
+  if (!Array.isArray(d.wageMonthly.leaveTypes) || !d.wageMonthly.leaveTypes.length) {
+    d.wageMonthly.leaveTypes = defaultDB().wageMonthly.leaveTypes;
+  }
+  if (d.version == null) d.version = 1;
+  return d;
+}
+
+var DB = null;
+
+function loadDB() {
+  try {
+    var raw = localStorage.getItem(KEY_DATA);
+    if (raw) return migrate(JSON.parse(raw));
+  } catch (e) {
+    console.error('[worklog] 读取本地数据失败', e);
+  }
+  return defaultDB();
+}
+
+/* 启动即把本地数据读进内存（后续所有逻辑共用这一个 DB 对象） */
+DB = loadDB();
+
+/* 每次写库前自动快照（最多 snapshotLimit 条，超出丢最旧） */
+function takeSnapshot(reason) {
+  try {
+    var prev = localStorage.getItem(KEY_DATA);
+    if (!prev) return;
+    var arr = [];
+    try { arr = JSON.parse(localStorage.getItem(KEY_SNAP) || '[]'); } catch (e) { arr = []; }
+    if (arr.length && arr[0].payload === prev) return;   /* 内容没变化不重复存 */
+    arr.unshift({ t: Date.now(), reason: reason || '自动保存', payload: prev });
+    var limit = (DB && DB.settings && DB.settings.snapshotLimit) || 10;
+    arr = arr.slice(0, Math.max(1, limit));
+    localStorage.setItem(KEY_SNAP, JSON.stringify(arr));
+  } catch (e) {
+    console.warn('[worklog] 快照失败', e);
+  }
+}
+
+function saveDB(reason) {
+  takeSnapshot(reason);
+  DB.meta.lastModified = Date.now();
+  localStorage.setItem(KEY_DATA, JSON.stringify(DB));
+}
+
+/* ============================ 2. 状态推导 ============================ */
+/* 某日期是否落在任一在职区间内 */
+function employPeriodAt(dateStr) {
+  var list = DB.employPeriods || [];
+  for (var i = 0; i < list.length; i++) {
+    var p = list[i];
+    if (!p || !p.start) continue;
+    if (dateStr >= p.start && (!p.end || dateStr <= p.end)) return p;
+  }
+  return null;
+}
+function employerById(id) {
+  var list = DB.employers || [];
+  for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
+  return null;
+}
+function entryMinutes(e) {
+  var s = timeToMin(e.start), en = timeToMin(e.end);
+  if (s == null || en == null) return 0;
+  var d = en - s;
+  if (d < 0) d += 1440;                 /* 结束早于开始 → 视为跨夜 */
+  d -= Number(e.breakMinutes || 0);
+  return d > 0 ? d : 0;
+}
+function dayMinutes(rec) {
+  var en = (rec && rec.entries) || [];
+  var total = 0;
+  for (var i = 0; i < en.length; i++) total += entryMinutes(en[i]);
+  return total;
+}
+/* 日期信息：显式记录状态 + 推导状态 */
+function dayInfo(dateStr) {
+  var rec = DB.days[dateStr] || null;
+  var period = employPeriodAt(dateStr);
+  var future = dateStr > todayStr();
+  var status, explicit = false;
+  if (rec && rec.status) { status = rec.status; explicit = true; }
+  else if (future) status = 'future';
+  else if (!period) status = 'unemployed';
+  else if (DB.settings.autoRestEnabled) status = 'auto-rest';
+  else status = 'none';
+  var minutes = rec ? dayMinutes(rec) : 0;
+  if (status === 'work' && minutes <= 0) status = 'work';   /* 保留工作但无工时 */
+  return { date: dateStr, rec: rec, status: status, explicit: explicit, minutes: minutes, period: period, future: future };
+}
+/* 展示用归类：work / rest / unemp / leave / future */
+function statusBucket(info) {
+  var s = info.status;
+  if (s === 'future') return 'future';
+  if (s === 'unemployed') return 'unemp';
+  if (s === 'none') return 'unemp';   /* 关闭「空缺日自动记休息」后，空缺日按待业显示 */
+  if (s === 'leave') return 'leave';
+  if (s === 'rest') return 'rest';
+  if (s === 'auto-rest') return 'rest';
+  if (s === 'work') return info.minutes > 0 ? 'work' : 'rest';
+  return 'rest';
+}
+function bucketText(b) {
+  return ({ work: '工作', rest: '休息', unemp: '待业', leave: '请假', future: '未来' })[b] || '未记录';
+}
+/* 加班档位：holiday / weekend / weekday */
+function otTierOf(dateStr, status) {
+  var h = DB.holidays[dateStr];
+  if (h === 'holiday') return 'holiday';
+  if (h === 'workday') return 'weekday';
+  if (status === 'rest' || status === 'auto-rest') return DB.settings.weekendIsOvertime ? 'weekend' : 'weekday';
+  var wd = weekdayOf(dateStr);
+  if (wd === 0 || wd === 6) return DB.settings.weekendIsOvertime ? 'weekend' : 'weekday';
+  return 'weekday';
+}
+function tierText(t) { return ({ weekday: '工作日', weekend: '休息日', holiday: '节假日' })[t] || t; }
+
+/* ============================ 3. 薪资计算 ============================ */
+function hourlyRateAt(dateStr) {
+  var rs = sortByFrom(DB.wageHourly.rates);
+  var pick = null;
+  for (var i = 0; i < rs.length; i++) {
+    if (rs[i].from <= dateStr) pick = rs[i];
+  }
+  if (!pick && rs.length) pick = rs[0];
+  return pick ? Number(pick.hourly) || 0 : 0;
+}
+function salaryAt(dateStr) {
+  var rs = sortByFrom(DB.wageMonthly.salaries);
+  var pick = null;
+  for (var i = 0; i < rs.length; i++) {
+    if (rs[i].from <= dateStr) pick = rs[i];
+  }
+  if (!pick && rs.length) pick = rs[0];
+  return pick ? Number(pick.monthly) || 0 : 0;
+}
+function leaveTypeById(id) {
+  var list = DB.wageMonthly.leaveTypes || [];
+  for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
+  return null;
+}
+/* 计时制：单日工资明细 */
+function payHourly(dateStr, status, minutes, rec) {
+  var rate = hourlyRateAt(dateStr);
+  var stdH = Number(DB.settings.standardHours) || 8;
+  var stdMin = stdH * 60;
+  var tier = otTierOf(dateStr, status);
+  var cfg = DB.wageHourly.ot[tier] || { enabled: false, rate: 0 };
+  var otRate = Number(cfg.rate) || 0;
+  var base = 0, ot = 0, otMin = 0;
+  var otOn = !!cfg.enabled && otRate > 0;   /* 未开加班或单价为 0 → 全部按基本时薪计，金额不会丢 */
+  if (tier === 'weekday') {
+    if (otOn) {
+      var baseMin = Math.min(minutes, stdMin);
+      otMin = Math.max(0, minutes - stdMin);
+      base = baseMin / 60 * rate;
+      ot = otMin / 60 * otRate;
+    } else {
+      base = minutes / 60 * rate;
+    }
+  } else if (otOn) {
+    otMin = minutes;
+    ot = minutes / 60 * otRate;
+  } else {
+    base = minutes / 60 * rate;
+  }
+  /* 带薪假是否计收入（默认否） */
+  if (status === 'leave' && DB.settings.paidLeaveCountsIncome && rec && rec.leavePaid) {
+    var f = rec.leaveHalf ? 0.5 : 1;
+    base += stdMin * f / 60 * rate;
+  }
+  return { base: base, ot: ot, otMin: otMin, rate: rate, tier: tier, stdMin: stdMin, total: base + ot };
+}
+/* 月薪制：折算天数 */
+function divisorOf(ym) {
+  var m = DB.wageMonthly;
+  if (m.dayDivisorMode === 'custom') return Number(m.customDivisor) || 22;
+  if (m.dayDivisorMode === 'weekdays') {
+    var p = ym.split('-'), y = Number(p[0]), mo = Number(p[1]);
+    var n = daysInMonth(y, mo), c = 0;
+    for (var d = 1; d <= n; d++) {
+      var wd = new Date(y, mo - 1, d).getDay();
+      if (wd !== 0 && wd !== 6) c++;
+    }
+    return c || 21.75;
+  }
+  return 21.75;
+}
+function daySalaryOf(dateStr) {
+  var ym = ymOf(dateStr);
+  return salaryAt(dateStr) / divisorOf(ym);
+}
+/* 月薪制：单日数据（日薪 / 请假扣款） */
+function payMonthlyDay(dateStr, info) {
+  var dayPay = daySalaryOf(dateStr);
+  var deduct = 0;
+  var rec = info.rec;
+  if (info.status === 'leave' && rec) {
+    var lt = leaveTypeById(rec.leaveTypeId);
+    var ratio = lt ? Number(lt.deductRatio) || 0 : 0;
+    var f = rec.leaveHalf ? 0.5 : 1;
+    deduct = dayPay * ratio * f;
+  }
+  return { dayPay: dayPay, deduct: deduct };
+}
+/* 月薪制：加班单价 */
+function monthlyOtRate(dateStr) {
+  var m = DB.wageMonthly;
+  if (m.otUnit === 'ratio') {
+    var hourly = daySalaryOf(dateStr) / (Number(DB.settings.standardHours) || 8);
+    return hourly * (Number(m.otRatio) || 0) / 100;
+  }
+  return Number(m.otFixed) || 0;
+}
+
+/* ============================ 4. 通用 UI 原语 ============================ */
+var toastTimer = null;
+function toast(msg, type) {
+  var wrap = $('#toast-wrap');
+  var el = document.createElement('div');
+  el.className = 'toast ' + (type || 'info');
+  el.textContent = msg;
+  wrap.appendChild(el);
+  setTimeout(function () {
+    el.style.transition = 'opacity .2s';
+    el.style.opacity = '0';
+    setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 220);
+  }, 2000);
+}
+
+function openDrawer(title, bodyHtml, footerHtml) {
+  $('#drawer-title').textContent = title;
+  $('#drawer-body').innerHTML = bodyHtml;
+  var f = $('#drawer-footer');
+  f.innerHTML = footerHtml || '';
+  f.style.display = footerHtml ? 'flex' : 'none';
+  $('#mask').classList.add('on');
+  $('#drawer').classList.add('on');
+  $('#drawer-body').scrollTop = 0;
+}
+function closeDrawer() {
+  $('#drawer').classList.remove('on');
+  $('#mask').classList.remove('on');
+}
+var cmResolver = null;
+/* 页面内确认框（不使用浏览器原生弹框） */
+function askYesNo(msg, opts) {
+  opts = opts || {};
+  return new Promise(function (resolve) {
+    cmResolver = resolve;
+    $('#cm-title').textContent = opts.title || '请确认';
+    $('#cm-msg').textContent = msg;
+    $('#cm-ok').textContent = opts.ok || '确定';
+    $('#cm-cancel').textContent = opts.cancel || '取消';
+    $('#cm-ok').className = 'btn ' + (opts.danger ? 'danger' : 'primary');
+    $('#mask').classList.add('on');
+    $('#center-modal').classList.add('on');
+  });
+}
+function cmResolve(v) {
+  $('#center-modal').classList.remove('on');
+  $('#mask').classList.remove('on');
+  var r = cmResolver; cmResolver = null;
+  if (r) r(!!v);
+}
+function onMaskClick() {
+  if (cmResolver) { cmResolve(false); return; }
+  closeDrawer();
+}
+function toggleAcc(id) {
+  var el = $('#' + id);
+  if (el) el.classList.toggle('open');
+}
+/* ============================ 5. 便签解析器 ============================
+   规则来自 SPEC 第 6 节：逐行扫描，按优先级匹配（表头 → 月份标题 → 单位名 → 数据行）
+   ========================================================================= */
+var CN_MONTH = { '一': 1, '二': 2, '三': 3, '四': 4, '五': 5, '六': 6, '七': 7, '八': 8, '九': 9, '十': 10, '十一': 11, '十二': 12 };
+var CN_WEEK = { '日': 0, '天': 0, '一': 1, '二': 2, '三': 3, '四': 4, '五': 5, '六': 6 };
+var CN_DIGIT = { '零': 0, '一': 1, '两': 2, '二': 2, '三': 3, '四': 4, '五': 5, '六': 6, '七': 7, '八': 8, '九': 9, '十': 10 };
+
+/* 月份标题行：七月 86.5 / 十月 / 十二月 263 */
+function parseMonthTitle(line) {
+  var s = line.replace(/[\s\u3000]+/g, ' ').trim();
+  var m = /^(十[一二]|[一二三四五六七八九]|十)月(?:\s*[:：]?\s*(\d+(?:\.\d+)?)\s*(?:小时|h|H)?)?$/.exec(s);
+  if (!m) return null;
+  return { month: CN_MONTH[m[1]], stated: (m[2] != null ? Number(m[2]) : null) };
+}
+
+/* 单 token 的时段解析：
+   - 8-20 / 8-17:30 / 8-17.30 / 8--20 / 8-20.30  → 时段（结束>开始）
+   - 9-2（两端都 ≤12 且结束<开始）                → 减法工时 9−2=7 小时
+   - 其余结束<开始                                → 跨夜时段（结束 +24h）                    */
+function trySpanToken(tk) {
+  var m = /^(\d{1,2})(?:[:.](\d{2}))?-{1,3}(\d{1,2})(?:[:.](\d{2}))?$/.exec(tk);
+  if (!m) return null;
+  var sh = Number(m[1]), sm = m[2] ? Number(m[2]) : 0;
+  var eh = Number(m[3]), em = m[4] ? Number(m[4]) : 0;
+  if (sh > 24 || eh > 24 || sm > 59 || em > 59) return null;
+  var s = sh * 60 + sm, e = eh * 60 + em;
+  if (e > s) return { kind: 'span', start: s, end: e, minutes: e - s };
+  if (sh <= 12 && eh <= 12) return { kind: 'subtract', hours: (s - e) / 60, minutes: Math.round(s - e) };
+  return { kind: 'span', start: s, end: e + 1440, minutes: e + 1440 - s, overnight: true };
+}
+
+/* 从备注里抽取「晚两个小时 / 迟到 1.5 小时 / 半小时」的时长 */
+function extractLateHours(text) {
+  var m = /([0-9]+(?:\.[0-9]+)?|[零一两二三四五六七八九十])\s*(个)?\s*(半)?\s*(?:个)?\s*小时/.exec(text);
+  if (!m) {
+    if (/半\s*小时/.test(text)) return 0.5;
+    return 0;
+  }
+  var v = m[1];
+  var n = /^[0-9.]+$/.test(v) ? Number(v) : (CN_DIGIT[v] != null ? CN_DIGIT[v] : 0);
+  if (m[3] && n === 1) n = 1.5;      /* 一个半小时 */
+  else if (m[3] && n === 0) n = 0.5;
+  return n || 0;
+}
+
+function parseNotes(text, year) {
+  year = Number(year) || new Date().getFullYear();
+  var lines = String(text || '').split(/\r?\n/);
+  var rows = [], skipped = [], monthTotals = [], warnings = [];
+  var curMonth = null, curMt = null, lastDay = 0, running = 0;
+  var seenDates = {};
+  var monthOrder = [];
+  var titleName = '';
+
+  function ensureMonth(month, stated) {
+    curMt = { month: month, year: year, stated: (stated == null ? null : stated), minutes: 0, count: 0 };
+    monthTotals.push(curMt);
+    running = 0;
+    curMonth = month;
+    lastDay = 0;
+    return curMt;
+  }
+
+  for (var i = 0; i < lines.length; i++) {
+    var raw = lines[i];
+    var line = raw.replace(/[\s\u3000]+/g, ' ').trim();
+    var lineNo = i + 1;
+    if (!line) continue;
+
+    /* 1) 表头行：同时含「日期」与「星期」 */
+    if (line.indexOf('日期') >= 0 && line.indexOf('星期') >= 0) {
+      skipped.push({ line: lineNo, text: raw.trim(), reason: '表头行' });
+      continue;
+    }
+
+    /* 2) 月份标题行 */
+    var mt = parseMonthTitle(line);
+    if (mt) {
+      if (monthOrder.length && monthOrder[monthOrder.length - 1] === mt.month) {
+        warnings.push('第 ' + lineNo + ' 行：' + mt.month + ' 月重复出现，可能混入了跨年数据');
+      }
+      monthOrder.push(mt.month);
+      ensureMonth(mt.month, mt.stated);
+      continue;
+    }
+
+    /* 3) 单位名 / 文档标题行：无数字，长度 2-10 */
+    if (!/\d/.test(line) && line.length >= 2 && line.length <= 10 && line.indexOf('休') < 0) {
+      if (!titleName) titleName = line;
+      continue;
+    }
+
+    /* 4) 数据行：日号 + 星期 + 剩余字段 */
+    var rm = /^(\d{1,2})[.\-月](\d{1,2})\s+([一二三四五六日天])(?:\s+(.+))?$/.exec(line);
+    if (!rm) {
+      skipped.push({ line: lineNo, text: raw.trim(), reason: '无法解析的行' });
+      continue;
+    }
+
+    var dayNum = Number(rm[2]) || Number(rm[1]);
+    /* 「7月23」这种写法：日号取第二个数字 */
+    if (/^\d{1,2}月\d{1,2}$/.test(rm[1] + '月' + rm[2])) dayNum = Number(rm[2]);
+    var weekGiven = CN_WEEK[rm[3]];
+    var restStr = rm[4] || '';
+
+    if (curMonth == null) {
+      warnings.push('第 ' + lineNo + ' 行：数据前没有月份标题，按 1 月推断');
+      ensureMonth(1, null);
+    }
+    /* 日号回退 → 月份自动滚动（便签常省略月份标题） */
+    if (lastDay && dayNum < lastDay) {
+      if (curMonth >= 12) warnings.push('第 ' + lineNo + ' 行：日号回退但已是 12 月，可能跨年，请确认年份');
+      ensureMonth(Math.min(12, curMonth + 1), null);
+    }
+    lastDay = dayNum;
+
+    /* ---- 剩余字段拆分 ---- */
+    var tokens = restStr.split(/\s+/).filter(function (x) { return !!x; });
+    var isRest = false, hoursVal = null, subtractVal = null, spans = [], extras = [], noteParts = [];
+    for (var k = 0; k < tokens.length; k++) {
+      var tk = tokens[k];
+      if (tk === '休') { isRest = true; continue; }
+      var sp = trySpanToken(tk);
+      if (sp) {
+        if (sp.kind === 'subtract') {
+          if (subtractVal == null) subtractVal = sp.hours; else noteParts.push(tk);
+        } else {
+          spans.push(sp);
+        }
+        continue;
+      }
+      if (/^\d+(?:\.\d+)?$/.test(tk)) {
+        var v = Number(tk);
+        if (v > 24) { extras.push(v); }
+        else if (hoursVal == null && !isRest) { hoursVal = v; }
+        else { extras.push(v); }
+        continue;
+      }
+      noteParts.push(tk);
+    }
+    var noteStr = noteParts.join(' ');
+
+    /* ---- 生成日期 ---- */
+    var maxDay = daysInMonth(year, curMonth);
+    var problem = [];
+    var dateStr = '';
+    if (dayNum < 1 || dayNum > maxDay) {
+      problem.push('日期不存在：' + curMonth + ' 月只有 ' + maxDay + ' 天');
+      dateStr = year + '-' + pad2(curMonth) + '-' + pad2(Math.min(dayNum, maxDay));
+    } else {
+      dateStr = year + '-' + pad2(curMonth) + '-' + pad2(dayNum);
+    }
+
+    /* ---- 工时汇总 ---- */
+    var spanMin = 0;
+    for (var z = 0; z < spans.length; z++) spanMin += spans[z].minutes;
+    var spanText = '';
+    if (spans.length) {
+      spanText = spans.map(function (s) { return minToTime(s.start) + '-' + minToTime(s.end); }).join(' + ');
+    }
+    var totalMin = 0;
+    if (isRest) {
+      totalMin = 0;
+    } else if (subtractVal != null) {
+      /* 手工扣减优先（便签作者显式写下的实际工时） */
+      totalMin = Math.round(subtractVal * 60);
+      problem.push('含手工扣减（A−B 计算），请复核');
+      if (spans.length && Math.abs(spanMin - totalMin) > 1) {
+        problem.push('与时段 ' + spanText + ' 折合 ' + trimNum(spanMin / 60) + ' 小时不一致');
+      }
+    } else if (spans.length && hoursVal != null) {
+      var hoursMin = Math.round(hoursVal * 60);
+      if (Math.abs(spanMin - hoursMin) <= 1) {
+        totalMin = hoursMin;
+      } else {
+        var rule = DB.settings.importConflictRule === 'hours' ? 'hours' : 'span';
+        totalMin = rule === 'hours' ? hoursMin : spanMin;
+        problem.push('工时与时段不符：工时 ' + trimNum(hoursVal) + ' 小时，时段 ' + spanText +
+          ' 折合 ' + trimNum(spanMin / 60) + ' 小时，已按' + (rule === 'hours' ? '工时列' : '时段') + '取值');
+      }
+    } else if (spans.length) {
+      totalMin = spanMin;
+    } else if (hoursVal != null) {
+      totalMin = Math.round(hoursVal * 60);
+    } else {
+      totalMin = 0;
+      problem.push('既没有工时也没有时段');
+    }
+
+    /* ---- 校验 1：星期 ---- */
+    if (weekGiven != null && dateStr) {
+      var realWd = weekdayOf(dateStr);
+      if (weekGiven !== realWd) {
+        problem.push('星期不符：原文写作「' + WEEK_CN[weekGiven] + '」，实际为「' + WEEK_CN[realWd] + '」');
+      }
+    }
+
+    /* ---- 校验 2：备注迟到 ---- */
+    if (/迟到|晚到|早退|晚走|少干/.test(noteStr)) {
+      if (!DB.settings.importAutoDeductLate) {
+        problem.push('备注提到迟到，请确认工时是否已扣减');
+      } else {
+        var dh = extractLateHours(noteStr);
+        if (dh > 0) {
+          totalMin = Math.max(0, totalMin - Math.round(dh * 60));
+          problem.push('已按备注自动扣减 ' + trimNum(dh) + ' 小时');
+        }
+      }
+    }
+
+    /* ---- 校验 3：累计核对点 / 多余数字 ---- */
+    var runningAfter = running + totalMin;
+    var cumOk = false;
+    if (extras.length && DB.settings.importVerifyCumulative) {
+      for (var q = 0; q < extras.length; q++) {
+        var evm = Math.round(extras[q] * 60);
+        if (evm === Math.round(runningAfter) || evm === Math.round(running)) {
+          cumOk = true;
+        } else {
+          problem.push('无法识别的数字 ' + trimNum(extras[q]) + '（当月累计 ' + trimNum(runningAfter / 60) + ' 小时，对不上）');
+        }
+      }
+    } else if (extras.length) {
+      cumOk = true;   /* 关闭累计校验时不再提示 */
+    }
+
+    /* ---- 校验 4：重复日期 ---- */
+    if (seenDates[dateStr]) problem.push('同一月份内重复出现该日期');
+    seenDates[dateStr] = true;
+
+    /* ---- 跳过：已存在的记录 ---- */
+    if (DB.settings.importSkipExisting && DB.days[dateStr]) {
+      skipped.push({
+        line: lineNo, text: raw.trim(), date: dateStr,
+        reason: '该日期已有记录（' + ymText(ymOf(dateStr)) + '）'
+      });
+      running = runningAfter;
+      curMt.minutes += totalMin;
+      curMt.count++;
+      continue;
+    }
+
+    running = runningAfter;
+    curMt.minutes += totalMin;
+    curMt.count++;
+
+    rows.push({
+      id: uid(),
+      line: lineNo,
+      text: raw.trim(),
+      date: dateStr,
+      dateText: dateText(dateStr) + ' ' + weekText(dateStr).replace('星期', '周'),
+      year: year,
+      month: curMonth,
+      dayNum: dayNum,
+      minutes: totalMin,
+      hoursText: trimNum(totalMin / 60),
+      spanText: spanText,
+      spanStart: spans.length ? spans[0].start : null,
+      spanEnd: spans.length ? spans[0].end : null,
+      note: noteStr,
+      isRest: isRest,
+      extras: extras,
+      cumOk: cumOk,
+      problem: problem,
+      status: problem.length ? 'review' : 'ok',
+      selected: problem.length === 0
+    });
+  }
+
+  /* ---- 月合计核对 ---- */
+  monthTotals.forEach(function (m) {
+    m.hoursText = trimNum(m.minutes / 60);
+    m.diff = (m.stated == null) ? null : Math.round((m.minutes / 60 - m.stated) * 100) / 100;
+    m.ok = (m.stated == null) ? null : Math.abs(m.diff) < 0.005;
+  });
+
+  return {
+    title: titleName,
+    rows: rows,
+    skipped: skipped,
+    monthTotals: monthTotals,
+    warnings: warnings
+  };
+}
+/* ============================ 6. 今日页 + 单日编辑（今日/日历共用） ============================ */
+var edit = null;          /* 当前编辑态 */
+var editTarget = 'today'; /* today | drawer */
+
+function startEdit(dateStr) {
+  var info = dayInfo(dateStr);
+  var rec = info.rec;
+  var status;
+  if (rec && rec.status) status = rec.status;
+  else if (info.status === 'auto-rest') status = 'rest';
+  else if (info.status === 'future' || info.status === 'unemployed') status = 'rest';
+  else status = 'work';
+
+  var entries = [];
+  if (rec && rec.entries && rec.entries.length) {
+    entries = rec.entries.map(clone);
+  } else if (status === 'work') {
+    var ds = DB.settings.defaultShift || { start: '08:00', end: '20:00', breakMinutes: 0 };
+    entries = [{ id: uid(), start: ds.start, end: ds.end, breakMinutes: Number(ds.breakMinutes) || 0 }];
+  }
+  var lt = (DB.wageMonthly.leaveTypes || []);
+  edit = {
+    date: dateStr,
+    status: status,
+    entries: entries,
+    leaveTypeId: (rec && rec.leaveTypeId) || (lt[0] && lt[0].id) || '',
+    leaveHalf: !!(rec && rec.leaveHalf),
+    leavePaid: !!(rec && rec.leavePaid),
+    note: (rec && rec.note) || ''
+  };
+}
+
+function editMinutes() {
+  var t = 0;
+  (edit.entries || []).forEach(function (e) { t += entryMinutes(e); });
+  return t;
+}
+
+function editFormHtml() {
+  var h = '';
+  var st = edit.status;
+  /* 状态分段 */
+  h += '<div class="seg' + (st === 'rest' ? ' rest' : '') + (st === 'leave' ? ' leave' : '') + '" style="margin-bottom:12px">';
+  [['work', '工作'], ['rest', '休息'], ['leave', '请假']].forEach(function (p) {
+    h += '<button class="' + (st === p[0] ? 'on' : '') + '" onclick="setEditStatus(\'' + p[0] + '\')">' + p[1] + '</button>';
+  });
+  h += '</div>';
+
+  if (st === 'work') {
+    h += '<div id="edit-entries">';
+    if (!edit.entries.length) h += '<div class="empty">还没有时段，点下面「添加时段」</div>';
+    edit.entries.forEach(function (e, i) {
+      h += '<div class="ent">';
+      h += '<span class="no">' + (i + 1) + '</span>';
+      h += '<div class="t"><input type="time" value="' + esc(e.start) + '" onchange="updEntry(\'' + e.id + '\',\'start\',this.value)"></div>';
+      h += '<div style="flex:0 0 8px;text-align:center;color:var(--sub)">-</div>';
+      h += '<div class="t"><input type="time" value="' + esc(e.end) + '" onchange="updEntry(\'' + e.id + '\',\'end\',this.value)"></div>';
+      h += '<div style="flex:0 0 54px"><input type="number" inputmode="decimal" step="0.5" min="0" placeholder="休息" value="' + (Number(e.breakMinutes) || 0) + '" title="休息时长（分钟）" onchange="updEntry(\'' + e.id + '\',\'breakMinutes\',this.value)"></div>';
+      h += '<button class="x" onclick="delEntry(\'' + e.id + '\')">×</button>';
+      h += '</div>';
+    });
+    h += '</div>';
+    h += '<div class="inline" style="margin-top:8px">';
+    h += '<button class="btn sm" onclick="addEntry()" style="flex:1">+ 添加时段</button>';
+    h += '<button class="btn sm" onclick="applyDefaultShift()" style="flex:1">套用默认班次</button>';
+    h += '</div>';
+    h += '<div class="hint" style="margin-top:6px">第三个输入框是休息时长（分钟），没有就填 0；结束早于开始会自动按跨夜计算。</div>';
+  } else if (st === 'leave') {
+    var lts = DB.wageMonthly.leaveTypes || [];
+    h += '<div class="row"><label>请假类型</label><div class="grow"><select id="edit-leave-type" onchange="edit.leaveTypeId=this.value;updateEditSummary()">';
+    lts.forEach(function (t) {
+      h += '<option value="' + esc(t.id) + '"' + (t.id === edit.leaveTypeId ? ' selected' : '') + '>' + esc(t.name) + '（扣 ' + Math.round((Number(t.deductRatio) || 0) * 100) + '%）</option>';
+    });
+    h += '</select></div></div>';
+    h += '<div class="row"><label>请假时长</label><div class="grow"><div class="seg"><button class="' + (!edit.leaveHalf ? 'on' : '') + '" onclick="setLeaveHalf(false)">全天</button><button class="' + (edit.leaveHalf ? 'on' : '') + '" onclick="setLeaveHalf(true)">半天</button></div></div></div>';
+    h += '<div class="row"><label>是否带薪</label><div class="grow"><div class="seg"><button class="' + (!edit.leavePaid ? 'on' : '') + '" onclick="setLeavePaid(false)">不带薪</button><button class="' + (edit.leavePaid ? 'on' : '') + '" onclick="setLeavePaid(true)">带薪</button></div></div></div>';
+    h += '<div class="hint">月薪制下按请假类型的扣减比例从当月工资里扣；计时制下带薪假是否计收入由设置决定。</div>';
+  } else {
+    h += '<div class="hint">休息日不计工时。若这是法定节假日，可在「设置 → 节假日」里标记为节假日（加班单价不同）。</div>';
+  }
+
+  h += '<div style="margin-top:12px"><label class="hint" style="display:block;margin-bottom:6px">备注</label>';
+  h += '<input type="text" value="' + esc(edit.note) + '" placeholder="可不填，例如：漏打上班卡" onchange="edit.note=this.value"></div>';
+
+  h += '<div id="edit-sum" style="margin-top:12px">' + editSummaryHtml() + '</div>';
+  return h;
+}
+
+function editSummaryHtml() {
+  var info = { date: edit.date, status: edit.status, minutes: editMinutes(), rec: { leavePaid: edit.leavePaid, leaveHalf: edit.leaveHalf, leaveTypeId: edit.leaveTypeId } };
+  var mins = info.minutes;
+  if (DB.settings.mode === 'hourly') {
+    var p = payHourly(edit.date, edit.status, mins, info.rec);
+    var otText = p.otMin > 0 ? trimNum(p.otMin / 60) + 'h' : '—';
+    return '<div class="sum">' +
+      '<div class="item"><div class="k">工时</div><div class="v">' + minToHoursText(mins) + 'h</div></div>' +
+      '<div class="item"><div class="k">加班（' + tierText(p.tier) + '）</div><div class="v">' + otText + '</div></div>' +
+      '<div class="item"><div class="k">当日工资</div><div class="v p">¥' + moneyText(mins > 0 || edit.status === 'leave' ? p.total : 0) + '</div></div>' +
+      '</div>' +
+      '<div class="hint" style="margin-top:6px">时薪 ¥' + trimNum(p.rate) + (p.tier !== 'weekday' ? '；非工作日按 ' + tierText(p.tier) + ' 单价计' : '') + '</div>';
+  }
+  var md = payMonthlyDay(edit.date, info);
+  return '<div class="sum">' +
+    '<div class="item"><div class="k">日薪（折算）</div><div class="v">¥' + moneyText(md.dayPay) + '</div></div>' +
+    '<div class="item"><div class="k">请假扣款</div><div class="v">¥' + moneyText(md.deduct) + '</div></div>' +
+    '<div class="item"><div class="k">本日净额</div><div class="v p">¥' + moneyText(edit.status === 'work' ? md.dayPay : (edit.status === 'leave' ? md.dayPay - md.deduct : 0)) + '</div></div>' +
+    '</div>' +
+    '<div class="hint" style="margin-top:6px">月薪制下日薪 = 月薪 ÷ ' + divisorOf(ymOf(edit.date)) + ' 天（折算规则见设置）</div>';
+}
+
+function renderEdit() {
+  if (editTarget === 'today') {
+    var box = $('#today-form');
+    if (box) box.innerHTML = editFormHtml();
+  } else {
+    var db = $('#drawer-body');
+    if (db) db.innerHTML = editFormHtml();
+  }
+}
+function updateEditSummary() {
+  var el = $('#edit-sum');
+  if (el) el.innerHTML = editSummaryHtml();
+}
+function setEditStatus(s) {
+  edit.status = s;
+  if (s === 'work' && !edit.entries.length) {
+    var ds = DB.settings.defaultShift;
+    edit.entries = [{ id: uid(), start: ds.start, end: ds.end, breakMinutes: Number(ds.breakMinutes) || 0 }];
+  }
+  renderEdit();
+}
+function setLeaveHalf(v) { edit.leaveHalf = !!v; renderEdit(); }
+function setLeavePaid(v) { edit.leavePaid = !!v; renderEdit(); }
+function addEntry() {
+  var last = edit.entries[edit.entries.length - 1];
+  var ds = DB.settings.defaultShift;
+  edit.entries.push({
+    id: uid(),
+    start: last ? minToTime(timeToMin(last.end) || 0) : ds.start,
+    end: last ? minToTime((timeToMin(last.end) || 0) + 240) : ds.end,
+    breakMinutes: 0
+  });
+  renderEdit();
+}
+function delEntry(id) {
+  edit.entries = edit.entries.filter(function (e) { return e.id !== id; });
+  renderEdit();
+}
+function updEntry(id, field, val) {
+  for (var i = 0; i < edit.entries.length; i++) {
+    if (edit.entries[i].id === id) {
+      edit.entries[i][field] = field === 'breakMinutes' ? Number(val) || 0 : val;
+      break;
+    }
+  }
+  updateEditSummary();
+}
+function applyDefaultShift() {
+  var ds = DB.settings.defaultShift;
+  edit.entries = [{ id: uid(), start: ds.start, end: ds.end, breakMinutes: Number(ds.breakMinutes) || 0 }];
+  renderEdit();
+  toast('已套用默认班次', 'ok');
+}
+
+/* 保存当前编辑态 */
+function saveEdit() {
+  if (!edit) return;
+  var dateStr = edit.date;
+  if (dateStr > todayStr() && !DB.settings.allowFutureInput) {
+    toast('不允许记录未来日期，可在设置里放开', 'err');
+    return;
+  }
+  if (edit.status === 'work') {
+    if (!edit.entries.length) { toast('请至少添加一个时段', 'err'); return; }
+    for (var i = 0; i < edit.entries.length; i++) {
+      var e = edit.entries[i];
+      if (timeToMin(e.start) == null || timeToMin(e.end) == null) {
+        toast('第 ' + (i + 1) + ' 个时段时间不完整', 'err');
+        return;
+      }
+      var span = entryMinutes(e);
+      if (span <= 0) { toast('第 ' + (i + 1) + ' 个时段时长为 0，请检查', 'err'); return; }
+      if (span / 60 > Number(DB.settings.maxDailyHoursWarn || 16)) {
+        toast('第 ' + (i + 1) + ' 个时段超过 ' + DB.settings.maxDailyHoursWarn + ' 小时，请确认', 'err');
+        return;
+      }
+    }
+  }
+  /* 已有工时的日子改成休息/请假 → 先确认，避免误点把工时清零 */
+  var oldMin = dayMinutes(DB.days[dateStr]);
+  if (oldMin > 0 && edit.status !== 'work') {
+    askYesNo('这天原来记了 ' + minToHoursText(oldMin) + ' 小时工时，改成「' + bucketText(edit.status) +
+      '」后工时会被清空，是否继续？', { ok: '继续修改', danger: true }).then(function (ok) {
+      if (ok) commitEdit();
+    });
+    return;
+  }
+  commitEdit();
+}
+
+function commitEdit() {
+  var dateStr = edit.date;
+  DB.days[dateStr] = {
+    status: edit.status,
+    entries: edit.status === 'work' ? edit.entries.map(function (e) {
+      return { id: e.id, start: e.start, end: e.end, breakMinutes: Number(e.breakMinutes) || 0 };
+    }) : [],
+    leaveTypeId: edit.status === 'leave' ? edit.leaveTypeId : undefined,
+    leaveHalf: edit.status === 'leave' ? !!edit.leaveHalf : false,
+    leavePaid: edit.status === 'leave' ? !!edit.leavePaid : false,
+    note: edit.note || '',
+    updatedAt: Date.now()
+  };
+  saveDB('保存单日记录');
+  toast('已保存 ' + dateText(dateStr) + ' 的记录', 'ok');
+  if (editTarget === 'drawer') closeDrawer();
+  refreshAll();
+}
+
+/* 删除某天记录 */
+function deleteDay(dateStr) {
+  askYesNo('删除 ' + dateText(dateStr) + ' 的记录？删除后该日会回到自动推导状态。', { ok: '删除', danger: true }).then(function (ok) {
+    if (!ok) return;
+    delete DB.days[dateStr];
+    saveDB('删除单日记录');
+    toast('已删除', 'ok');
+    if (editTarget === 'drawer') closeDrawer();
+    refreshAll();
+  });
+}
+
+/* ---------- 今日页 ---------- */
+function renderToday() {
+  var t = todayStr();
+  var info = dayInfo(t);
+  $('#today-date').textContent = dateText(t);
+  $('#today-week').textContent = weekText(t) + (employPeriodAt(t) ? '　在职' : '　未在职');
+
+  /* 顶栏右侧：本月累计工时 */
+  var monthMin = 0;
+  var ym = ymOf(t);
+  var dim = daysInMonth(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)));
+  for (var d = 1; d <= dim; d++) {
+    var ds = ym + '-' + pad2(d);
+    if (DB.days[ds]) monthMin += dayMinutes(DB.days[ds]);
+  }
+  $('#top-right-label').textContent = '本月 ' + minToHoursText(monthMin) + 'h';
+
+  /* 今日概要 */
+  var mins = dayMinutes(info.rec);
+  var meta = '';
+  var payText = '';
+  if (DB.settings.mode === 'hourly') {
+    var p = payHourly(t, info.status, mins, info.rec);
+    payText = '¥' + moneyText(mins > 0 ? p.total : 0);
+  } else {
+    payText = '¥' + moneyText(info.status === 'work' ? daySalaryOf(t) : 0);
+  }
+  meta = '<div>' + bucketText(statusBucket(info)) + '　<b class="big-num">' + minToHoursText(mins) + 'h</b></div>' +
+    '<div>' + payText + '</div>' +
+    (info.explicit ? '' : '<div style="font-size:12px">（自动推导）</div>');
+  $('#today-meta').innerHTML = meta;
+
+  /* 提示条 */
+  var ban = [];
+  if (!info.period) ban.push('<div class="banner warn">今天不在任何在职区间内（待业）。要开始新工作请到「设置 → 在职区间」新增。</div>');
+  if (DB.meta.lastExportAt && (Date.now() - DB.meta.lastExportAt) / 86400000 > Number(DB.settings.backupRemindDays || 30)) {
+    ban.push('<div class="banner warn">已经超过 ' + DB.settings.backupRemindDays + ' 天没导出了，建议到「设置 → 备份」导出一份。</div>');
+  }
+  $('#today-banner').innerHTML = ban.join('');
+
+  /* 编辑表单（若当前未在编辑今天则重建） */
+  if (!edit || edit.date !== t || editTarget !== 'today') {
+    editTarget = 'today';
+    startEdit(t);
+  }
+  renderEdit();
+
+  /* 模式胶囊 */
+  $('#mode-pill').textContent = DB.settings.mode === 'hourly' ? '计时制' : '月薪制';
+
+  /* 快速补录日期上限 */
+  var qd = $('#quick-date');
+  if (qd) qd.max = DB.settings.allowFutureInput ? '' : todayStr();
+}
+
+function saveToday() { editTarget = 'today'; saveEdit(); }
+function resetTodayForm() { startEdit(todayStr()); renderToday(); toast('已重置为已保存的记录', 'info'); }
+
+/* 快速补录 → 打开某日详情抽屉 */
+function openQuickBackfill(dateStr) {
+  if (!dateStr) return;
+  var qd = $('#quick-date');
+  if (qd) qd.value = '';
+  openDayDrawer(dateStr);
+}
+
+/* 单日详情抽屉（日历 / 快速补录共用） */
+function openDayDrawer(dateStr) {
+  editTarget = 'drawer';
+  startEdit(dateStr);
+  var info = dayInfo(dateStr);
+  var sub = '';
+  if (DB.settings.mode === 'hourly') {
+    sub = '　当日 ¥' + moneyText(payHourly(dateStr, info.status, dayMinutes(info.rec), info.rec).total);
+  }
+  openDrawer(
+    dateText(dateStr) + ' ' + weekText(dateStr),
+    editFormHtml() + '<div class="hint" style="margin-top:10px" id="edit-sub">' + (info.period ? (employerById(info.period.employerId) || {}).name || '' : '未在职') + sub + '</div>',
+    '<button class="btn danger-ghost" onclick="deleteDay(\'' + dateStr + '\')">清除这天</button>' +
+    '<button class="btn ghost" onclick="closeDrawer()">取消</button>' +
+    '<button class="btn primary" onclick="saveEdit()">保存</button>'
+  );
+}
+/* ============================ 7. 日历页 ============================ */
+var calYear = new Date().getFullYear();
+var calMonth = new Date().getMonth() + 1;
+
+function calShift(n) {
+  calMonth += n;
+  while (calMonth > 12) { calMonth -= 12; calYear++; }
+  while (calMonth < 1) { calMonth += 12; calYear--; }
+  renderCalendar();
+}
+function calToday() {
+  var d = new Date();
+  calYear = d.getFullYear();
+  calMonth = d.getMonth() + 1;
+  renderCalendar();
+}
+function calYm() { return calYear + '-' + pad2(calMonth); }
+
+function renderCalendar() {
+  $('#cal-ym').textContent = calYear + '年' + calMonth + '月';
+
+  /* 星期表头（跟随「一周从周几开始」设置） */
+  var fdw = Number(DB.settings.firstDayOfWeek);
+  var order = [];
+  for (var i = 0; i < 7; i++) order.push((fdw + i) % 7);
+  $('#cal-week').innerHTML = order.map(function (w) { return '<div>' + WEEK_CN[w] + '</div>'; }).join('');
+
+  var first = new Date(calYear, calMonth - 1, 1);
+  var offset = (first.getDay() - fdw + 7) % 7;
+  var dim = daysInMonth(calYear, calMonth);
+  var html = '';
+  for (var e = 0; e < offset; e++) html += '<div class="cell empty"></div>';
+
+  var cWork = 0, cRest = 0, cUnemp = 0, cLeave = 0, monthMin = 0, knownMin = 0;
+  for (var d = 1; d <= dim; d++) {
+    var ds = calYm() + '-' + pad2(d);
+    var info = dayInfo(ds);
+    var b = statusBucket(info);
+    var cls = 'cell ' + b;
+    if (DB.holidays[ds] && (DB.holidays[ds] === 'holiday')) cls += ' holiday';
+    if (ds === todayStr()) cls += ' today';
+    var label = '';
+    if (b === 'work') { label = trimNum(info.minutes / 60) + 'h'; cWork++; monthMin += info.minutes; knownMin += info.minutes; }
+    else if (b === 'rest') { label = '休'; cRest++; }
+    else if (b === 'unemp') { label = '待'; cUnemp++; }
+    else if (b === 'leave') { label = '假'; cLeave++; }
+
+    html += '<div class="' + cls + '" onclick="openDayDrawer(\'' + ds + '\')">' +
+      '<span class="d">' + d + '</span>' +
+      '<span class="h">' + label + '</span></div>';
+  }
+  /* 补齐尾部空格，保持网格整齐 */
+  var pad = (7 - ((offset + dim) % 7)) % 7;
+  for (var p = 0; p < pad; p++) html += '<div class="cell empty"></div>';
+  $('#cal-grid').innerHTML = html;
+
+  $('#cal-sum').innerHTML =
+    '<div class="item"><div class="k">工时合计</div><div class="v p">' + minToHoursText(monthMin) + 'h</div></div>' +
+    '<div class="item"><div class="k">工作天</div><div class="v">' + cWork + '</div></div>' +
+    '<div class="item"><div class="k">休息天</div><div class="v">' + cRest + '</div></div>' +
+    '<div class="item"><div class="k">请假</div><div class="v">' + cLeave + '</div></div>' +
+    '<div class="item"><div class="k">待业</div><div class="v">' + cUnemp + '</div></div>';
+
+  onFillScopeChange($('#fill-scope') ? $('#fill-scope').value : 'all');
+}
+
+/* 填充范围 → 预演可填天数 */
+function fillDatesByScope(scope) {
+  var dim = daysInMonth(calYear, calMonth);
+  var arr = [];
+  for (var d = 1; d <= dim; d++) {
+    var ds = calYm() + '-' + pad2(d);
+    var wd = new Date(calYear, calMonth - 1, d).getDay();
+    if (scope === 'mon-fri' && (wd === 0 || wd === 6)) continue;
+    if (scope === 'mon-sat' && wd === 0) continue;
+    arr.push(ds);
+  }
+  return arr;
+}
+function onFillScopeChange(scope) {
+  DB.settings.weekStartForFill = scope;
+  var arr = fillDatesByScope(scope);
+  var today = todayStr();
+  var will = arr.filter(function (ds) {
+    return !DB.days[ds] && (ds <= today || DB.settings.allowFutureInput);
+  });
+  var futureSkip = arr.filter(function (ds) { return !DB.days[ds] && ds > today && !DB.settings.allowFutureInput; });
+  var exist = arr.filter(function (ds) { return !!DB.days[ds]; });
+  var unemp = arr.filter(function (ds) { return !DB.days[ds] && ds <= today && !employPeriodAt(ds); });
+  var ds0 = DB.settings.defaultShift;
+  $('#fill-preview').innerHTML = '将填充 <b>' + calYear + '年' + calMonth + '月</b>：' +
+    ds0.start + '–' + ds0.end + '（休息 ' + (Number(ds0.breakMinutes) || 0) + ' 分钟）→ 记为「工作」。<br>' +
+    '可填充 <b>' + will.length + '</b> 天' +
+    (exist.length ? '；跳过已有记录 <b>' + exist.length + '</b> 天' : '') +
+    (unemp.length ? '；其中 <b>' + unemp.length + '</b> 天原为待业（填充后记为工作）' : '') +
+    (futureSkip.length ? '；未来 <b>' + futureSkip.length + '</b> 天将跳过（可在设置里允许未来录入）' : '') + '。';
+}
+
+function fillMonth() {
+  var scope = $('#fill-scope').value;
+  var arr = fillDatesByScope(scope);
+  var today = todayStr();
+  var existCount = 0, unempCount = 0, futureSkip = 0;
+  var targets = arr.filter(function (ds) {
+    if (DB.days[ds]) { existCount++; return false; }
+    if (ds > today && !DB.settings.allowFutureInput) { futureSkip++; return false; }
+    if (!employPeriodAt(ds)) unempCount++;
+    return true;
+  });
+  if (!targets.length) { toast('这个月没有可填充的日子', 'info'); return; }
+  var ds = DB.settings.defaultShift;
+  askYesNo('把 ' + calYear + '年' + calMonth + '月 的 ' + targets.length + ' 天（未记录的日子）按默认班次 ' +
+    ds.start + '-' + ds.end + ' 记为「工作」？已有记录不会被改动，可随后逐日修改。',
+    { ok: '确认填充', title: '整月填充' }).then(function (ok) {
+    if (!ok) return;
+    targets.forEach(function (dateStr) {
+      DB.days[dateStr] = {
+        status: 'work',
+        entries: [{ id: uid(), start: ds.start, end: ds.end, breakMinutes: Number(ds.breakMinutes) || 0 }],
+        note: '',
+        updatedAt: Date.now()
+      };
+    });
+    saveDB('整月填充');
+    toast('已填充 ' + targets.length + ' 天，跳过 ' + existCount + ' 天已有记录' +
+      (unempCount ? '，' + unempCount + ' 天原为待业' : '') + (futureSkip ? '，' + futureSkip + ' 天未来日期跳过' : ''), 'ok');
+    refreshAll();
+  });
+}
+
+function clearMonth() {
+  var dim = daysInMonth(calYear, calMonth);
+  var list = [];
+  for (var d = 1; d <= dim; d++) {
+    var ds = calYm() + '-' + pad2(d);
+    if (DB.days[ds]) list.push(ds);
+  }
+  if (!list.length) { toast('这个月没有记录', 'info'); return; }
+  askYesNo('将删除 ' + calYear + '年' + calMonth + '月 共 ' + list.length +
+    ' 天的记录（删除后可自动推导为休息/待业）。此操作不可撤销，是否继续？',
+    { ok: '全部删除', danger: true, title: '清空整月' }).then(function (ok) {
+    if (!ok) return;
+    list.forEach(function (ds) { delete DB.days[ds]; });
+    saveDB('清空整月');
+    toast('已删除 ' + list.length + ' 天的记录', 'ok');
+    refreshAll();
+  });
+}
+/* ============================ 11. 统计页 ============================ */
+var statEmp = 'all';
+var statYm = ymNow();
+var statYear = Number(ymNow().slice(0, 4));
+
+function initStatsControls() {
+  var sel = $('#stat-employer');
+  if (!sel) return;
+  var opts = '<option value="all">全部雇主</option>';
+  (DB.employers || []).forEach(function (e) {
+    opts += '<option value="' + esc(e.id) + '"' + (statEmp === e.id ? ' selected' : '') + '>' + esc(e.name) + '</option>';
+  });
+  sel.innerHTML = opts;
+  if (statEmp !== 'all' && !employerById(statEmp)) statEmp = 'all';
+  sel.value = statEmp;
+  var sm = $('#stat-month');
+  if (sm) sm.value = statYm;
+  var sy = $('#stat-year');
+  if (sy) sy.value = String(statYear);
+}
+
+function setStatEmp(v) { statEmp = v; renderStats(); }
+function setStatMonth(v) {
+  if (!v) return;
+  statYm = v;
+  statYear = Number(v.slice(0, 4));
+  var ey = $('#stat-year');
+  if (ey) ey.value = String(statYear);
+  renderStats();
+}
+function setStatYear(v) {
+  statYear = Number(v) || Number(ymNow().slice(0, 4));
+  renderStats();
+}
+
+/* 某月统计（empId 为 'all' 或空表示全部雇主） */
+function computeMonth(ym, empId) {
+  var p = ym.split('-'), y = Number(p[0]), m = Number(p[1]);
+  var n = daysInMonth(y, m);
+  var M = DB.settings.mode;
+  var divisor = divisorOf(ym);
+  var r = {
+    ym: ym, mode: M, workMin: 0, otMin: 0, base: 0, otPay: 0, deduct: 0, total: 0,
+    workDays: 0, restDays: 0, unempDays: 0, leaveDays: 0, noneDays: 0, rows: [],
+    salary: 0, divisor: divisor
+  };
+  for (var d = 1; d <= n; d++) {
+    var ds = y + '-' + pad2(m) + '-' + pad2(d);
+    var info = dayInfo(ds);
+    if (empId && empId !== 'all') {
+      if (!info.period || info.period.employerId !== empId) continue;
+    }
+    var b = statusBucket(info);
+    if (b === 'future') continue;
+    var pay = { base: 0, ot: 0, otMin: 0 };
+    var leaveDeduct = 0;
+    if (b === 'work') {
+      if (M === 'monthly') {
+        var overMin = Math.max(0, info.minutes - (Number(DB.settings.standardHours) || 8) * 60);
+        pay.otMin = overMin;
+        pay.ot = overMin / 60 * monthlyOtRate(ds);
+      } else {
+        pay = payHourly(ds, 'work', info.minutes, info.rec);
+      }
+      r.workMin += info.minutes;
+      r.otMin += pay.otMin;
+      r.otPay += pay.ot;
+      r.base += pay.base;
+      r.workDays++;
+    } else if (b === 'leave') {
+      r.leaveDays++;
+      if (M === 'monthly') {
+        leaveDeduct = payMonthlyDay(ds, info).deduct;
+        r.deduct += leaveDeduct;
+      } else if (DB.settings.paidLeaveCountsIncome && info.rec && info.rec.leavePaid) {
+        r.base += payHourly(ds, 'leave', 0, info.rec).base;
+      }
+    } else if (b === 'rest') {
+      r.restDays++;
+    } else if (b === 'unemp') {
+      r.unempDays++;
+    }
+    if (empId && empId !== 'all' && !info.rec && b !== 'unemp') r.noneDays++;
+
+    if (info.rec || b === 'work' || b === 'leave' || b === 'unemp') {
+      r.rows.push({
+        date: ds, bucket: b, minutes: info.minutes, status: info.status,
+        tier: otTierOf(ds, b === 'work' ? 'work' : b),
+        otMin: pay.otMin || 0, otPay: pay.ot || 0,
+        pay: (pay.base || 0) + (pay.ot || 0) - leaveDeduct,
+        note: (info.rec && info.rec.note) || '',
+        entries: (info.rec && info.rec.entries) || [],
+        holiday: DB.holidays[ds] || '',
+        leaveType: (info.rec && info.rec.leaveType) || ''
+      });
+    }
+  }
+  if (M === 'monthly') {
+    r.salary = salaryAt(ym + '-01');
+    r.base = r.salary;
+    r.total = r.salary - r.deduct + r.otPay;
+  } else {
+    r.total = r.base + r.otPay;
+  }
+  return r;
+}
+
+/* 按雇主拆分本月工时与工资 */
+function computeByEmployer(ym) {
+  var out = [];
+  (DB.employers || []).forEach(function (e) {
+    var s = computeMonth(ym, e.id);
+    if (s.workDays || s.workMin || s.leaveDays) {
+      out.push({ id: e.id, name: e.name, workMin: s.workMin, workDays: s.workDays, pay: s.total });
+    }
+  });
+  return out;
+}
+
+function renderStats() {
+  if (!$('#stat-body')) return;
+  var r = computeMonth(statYm, statEmp);
+  var money = function (n) { return moneyText(n); };
+  var h = '';
+
+  /* KPI 汇总 */
+  h += '<div class="card"><div class="card-head"><h3>' + ymText(statYm) + ' 汇总</h3>' +
+    '<span class="hint">' + (statEmp === 'all' ? '全部雇主' : esc((employerById(statEmp) || {}).name || '')) +
+    ' · ' + (r.mode === 'monthly' ? '月薪制' : '计时制') + '</span></div>' +
+    '<div class="sum">' +
+    '<div class="item"><div class="k">出勤</div><div class="v">' + r.workDays + '<span style="font-size:11px">天</span></div></div>' +
+    '<div class="item"><div class="k">工时</div><div class="v">' + trimNum(r.workMin / 60) + '<span style="font-size:11px">h</span></div></div>' +
+    '<div class="item"><div class="k">加班</div><div class="v">' + trimNum(r.otMin / 60) + '<span style="font-size:11px">h</span></div></div>' +
+    '<div class="item"><div class="k">应发</div><div class="v p">' + money(r.total) + '</div></div>' +
+    '</div>' +
+    '<div class="hint" style="margin-top:8px">休息 ' + r.restDays + ' 天 · 请假 ' + r.leaveDays + ' 天 · 待业 ' + r.unempDays + ' 天</div>' +
+    '</div>';
+
+  /* 工资构成 */
+  h += '<div class="card"><div class="card-head"><h3>工资构成</h3></div>';
+  if (r.mode === 'monthly') {
+    h += '<div class="row"><label>月薪</label><div class="grow" style="text-align:right">' + money(r.salary) + '</div></div>' +
+      '<div class="row"><label>折算天数</label><div class="grow" style="text-align:right">' + trimNum(r.divisor) + ' 天</div></div>' +
+      '<div class="row"><label>请假扣款</label><div class="grow" style="text-align:right;color:var(--danger)">-' + money(r.deduct) + '</div></div>' +
+      '<div class="row"><label>加班费</label><div class="grow" style="text-align:right;color:var(--ok)">+' + money(r.otPay) + '</div></div>';
+  } else {
+    h += '<div class="row"><label>基本工资</label><div class="grow" style="text-align:right">' + money(r.base) + '</div></div>' +
+      '<div class="row"><label>加班工资</label><div class="grow" style="text-align:right;color:var(--ok)">+' + money(r.otPay) + '</div></div>';
+  }
+  h += '<div class="row" style="border-top:1px solid var(--line);margin-top:6px;padding-top:10px"><label><b>应发合计</b></label>' +
+    '<div class="grow" style="text-align:right;font-size:19px;font-weight:700;color:var(--primary-text)">' + money(r.total) + '</div></div>';
+  h += '<div class="hint" style="margin-top:8px">' + (r.mode === 'monthly'
+    ? '日薪 = 月薪 ÷ 折算天数；请假按所选类型的扣款比例扣减。'
+    : '工资 = 工时 × 时薪；非工作日按加班单价计算（未开启加班则按基本时薪）。') + '</div>';
+  h += '</div>';
+
+  /* 按雇主拆分 */
+  var byEmp = computeByEmployer(statYm);
+  if (byEmp.length > 1) {
+    h += '<div class="card"><div class="card-head"><h3>按雇主</h3></div>' +
+      byEmp.map(function (e) {
+        return '<div class="li"><div class="grow"><div class="t1">' + esc(e.name) + '</div>' +
+          '<div class="t2">' + e.workDays + ' 天 · ' + trimNum(e.workMin / 60) + ' 小时</div></div>' +
+          '<div style="font-weight:700">' + money(e.pay) + '</div></div>';
+      }).join('') + '</div>';
+  }
+
+  /* 每日明细 */
+  if (r.rows.length) {
+    h += '<div class="card"><div class="card-head"><h3>每日明细</h3><span class="hint">' + r.rows.length + ' 条</span></div>' +
+      '<div class="tbl-wrap"><table><thead><tr><th>日期</th><th>状态</th><th>工时</th><th>加班</th><th style="text-align:right">金额</th></tr></thead><tbody>' +
+      r.rows.map(function (x) {
+        var span = x.entries.length ? x.entries.map(function (e) {
+          return e.start + '-' + e.end;
+        }).join(' ') : '';
+        return '<tr onclick="openDayDrawer(\'' + x.date + '\')" style="cursor:pointer">' +
+          '<td>' + dateText(x.date) + '<div class="hint" style="font-size:10px">' + weekText(x.date).replace('星期', '周') + (x.holiday === 'holiday' ? ' 节' : '') + '</div></td>' +
+          '<td>' + bucketText(x.bucket) + '<div class="hint" style="font-size:10px">' + (span || '') + '</div></td>' +
+          '<td>' + trimNum(x.minutes / 60) + '</td>' +
+          '<td>' + (x.otMin ? trimNum(x.otMin / 60) : '-') + '</td>' +
+          '<td style="text-align:right">' + money(x.pay) + '</td></tr>';
+      }).join('') + '</tbody></table></div></div>';
+  } else {
+    h += '<div class="card"><div class="empty">这个月还没有记录<br>去「今日」页记一天，或到「导入」页粘贴便签</div></div>';
+  }
+
+  /* 年度汇总 */
+  var ySum = 0, yMin = 0, yWork = 0, yOt = 0;
+  var yRows = '';
+  for (var mo = 1; mo <= 12; mo++) {
+    var ym = statYear + '-' + pad2(mo);
+    var s = computeMonth(ym, statEmp);
+    ySum += s.total; yMin += s.workMin; yWork += s.workDays; yOt += s.otPay;
+    if (s.workDays || s.total) {
+      yRows += '<tr onclick="setStatMonth(\'' + ym + '\')" style="cursor:pointer">' +
+        '<td>' + mo + ' 月</td><td>' + s.workDays + '</td><td>' + trimNum(s.workMin / 60) + '</td>' +
+        '<td style="text-align:right">' + money(s.total) + '</td></tr>';
+    }
+  }
+  h += '<div class="card"><div class="card-head"><h3>' + statYear + ' 年汇总</h3></div>' +
+    '<div class="sum"><div class="item"><div class="k">出勤</div><div class="v">' + yWork + '<span style="font-size:11px">天</span></div></div>' +
+    '<div class="item"><div class="k">总工时</div><div class="v">' + trimNum(yMin / 60) + '<span style="font-size:11px">h</span></div></div>' +
+    '<div class="item"><div class="k">加班费</div><div class="v">' + money(yOt) + '</div></div>' +
+    '<div class="item"><div class="k">年度合计</div><div class="v p">' + money(ySum) + '</div></div></div>' +
+    (yRows ? '<div class="tbl-wrap" style="margin-top:10px"><table><thead><tr><th>月份</th><th>出勤</th><th>工时</th><th style="text-align:right">应发</th></tr></thead><tbody>' +
+      yRows + '</tbody></table></div>' : '<div class="empty">这一年还没有记录</div>') + '</div>';
+
+  h += '<div class="btn-row no-print"><button class="btn" onclick="printStats()">打印 / 存 PDF</button>' +
+    '<button class="btn" onclick="copyStatsText()">复制文字版</button></div>';
+
+  $('#stat-body').innerHTML = h;
+}
+
+function printStats() {
+  document.body.setAttribute('data-print', 'stats');
+  window.print();
+  setTimeout(function () { document.body.removeAttribute('data-print'); }, 500);
+}
+
+function copyStatsText() {
+  var r = computeMonth(statYm, statEmp);
+  var lines = [];
+  lines.push(ymText(statYm) + ' 工时汇总' + (statEmp === 'all' ? '' : '（' + (employerById(statEmp) || {}).name + '）'));
+  lines.push('出勤 ' + r.workDays + ' 天，工时 ' + trimNum(r.workMin / 60) + ' 小时，加班 ' + trimNum(r.otMin / 60) + ' 小时');
+  if (r.mode === 'monthly') {
+    lines.push('月薪 ' + moneyText(r.salary) + '，请假扣款 -' + moneyText(r.deduct) + '，加班费 +' + moneyText(r.otPay));
+  } else {
+    lines.push('基本工资 ' + moneyText(r.base) + '，加班工资 +' + moneyText(r.otPay));
+  }
+  lines.push('应发合计 ' + moneyText(r.total) + ' 元');
+  var txt = lines.join('\n');
+  if (fallbackCopy(txt)) toast('已复制到剪贴板', 'ok');
+}
+
+function fallbackCopy(txt) {
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(txt).catch(function () {});
+      return true;
+    }
+    var ta = document.createElement('textarea');
+    ta.value = txt;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    var ok = document.execCommand('copy');
+    document.body.removeChild(ta);
+    return ok;
+  } catch (e) { return false; }
+}
+/* ============================ 9. 导入页 ============================ */
+var importState = null;   /* { result, tab } */
+
+function initImportControls() {
+  var sel = $('#import-year');
+  if (!sel) return;
+  if (sel.options.length) return;
+  var y = new Date().getFullYear();
+  var opts = '';
+  for (var i = y + 1; i >= y - 5; i--) opts += '<option value="' + i + '">' + i + ' 年</option>';
+  sel.innerHTML = opts;
+  sel.value = String(y);
+}
+function renderImportYearHint() {
+  var el = $('#import-progress');
+  if (el) el.textContent = '将按 ' + $('#import-year').value + ' 年解析（月份从便签里的「七月 / 十月」或日号回退自动推断）';
+}
+function clearImportText() {
+  $('#import-text').value = '';
+  importState = null;
+  $('#import-result').innerHTML = '';
+  renderImportYearHint();
+}
+
+function doParse() {
+  initImportControls();
+  var text = $('#import-text').value;
+  if (!text || !text.trim()) { toast('请先粘贴便签内容', 'err'); return; }
+  var year = Number($('#import-year').value);
+  var el = $('#import-progress');
+  if (el) el.textContent = '正在解析…';
+  /* 让浏览器先把「正在解析」画出来，再执行同步解析 */
+  setTimeout(function () {
+    var res = parseNotes(text, year);
+    res.rows.forEach(function (x) {
+      x.exist = !!DB.days[x.date];
+      if (x.exist && DB.settings.importSkipExisting) x.selected = false;
+    });
+    importState = { result: res, tab: 'all' };
+    var dup = res.rows.filter(function (x) { return x.exist; }).length;
+    if (el) {
+      el.textContent = '解析完成：可用 ' + res.rows.length + ' 条、跳过 ' + res.skipped.length + ' 条' +
+        (dup ? '，其中 ' + dup + ' 天已有记录' + (DB.settings.importSkipExisting ? '（默认不勾选）' : '（勾选后会覆盖）') : '');
+    }
+    renderImportResult();
+  }, 30);
+}
+
+function renderImportResult() {
+  if (!importState) { $('#import-result').innerHTML = ''; return; }
+  var r = importState.result;
+  var okRows = r.rows.filter(function (x) { return x.status === 'ok'; });
+  var revRows = r.rows.filter(function (x) { return x.status === 'review'; });
+  var selCount = r.rows.filter(function (x) { return x.selected; }).length;
+
+  var h = '';
+  /* ---- 月合计核对 ---- */
+  if (r.monthTotals.length) {
+    h += '<div class="card"><div class="card-head"><h3>月合计核对</h3><span class="hint">便签里写下的月合计 vs 实际算出</span></div><div class="table-wrap"><table>';
+    h += '<tr><th>月份</th><th class="num">便签合计</th><th class="num">解析合计</th><th>结果</th></tr>';
+    r.monthTotals.forEach(function (m) {
+      var chk = (m.stated == null) ? '<span class="badge">无核对点</span>'
+        : (m.ok ? '<span class="badge ok">一致</span>' : '<span class="badge err">差 ' + trimNum(m.diff) + 'h</span>');
+      h += '<tr><td>' + m.year + '-' + pad2(m.month) + '</td><td class="num">' + (m.stated == null ? '—' : trimNum(m.stated)) + '</td>' +
+        '<td class="num">' + m.hoursText + '</td><td>' + chk + '</td></tr>';
+    });
+    h += '</table></div></div>';
+  }
+
+  /* ---- 警告 ---- */
+  if (r.warnings.length) {
+    h += '<div class="card">' + r.warnings.map(function (w) { return '<div class="banner warn" style="margin-bottom:8px">' + esc(w) + '</div>'; }).join('') + '</div>';
+  }
+
+  /* ---- 明细 ---- */
+  h += '<div class="card"><div class="card-head"><h3>解析明细</h3><span class="hint">可导入 ' + okRows.length + ' 条 / 需确认 ' + revRows.length + ' 条 / 跳过 ' + r.skipped.length + ' 条</span></div>';
+  h += '<div class="tabs">' +
+    '<button class="' + (importState.tab === 'all' ? 'on' : '') + '" onclick="setImportTab(\'all\')">全部 ' + r.rows.length + '</button>' +
+    '<button class="' + (importState.tab === 'ok' ? 'on' : '') + '" onclick="setImportTab(\'ok\')">可导入 ' + okRows.length + '</button>' +
+    '<button class="' + (importState.tab === 'review' ? 'on' : '') + '" onclick="setImportTab(\'review\')">需确认 ' + revRows.length + '</button>' +
+    '<button class="' + (importState.tab === 'skip' ? 'on' : '') + '" onclick="setImportTab(\'skip\')">跳过 ' + r.skipped.length + '</button>' +
+    '</div>';
+
+  if (importState.tab === 'skip') {
+    if (!r.skipped.length) h += '<div class="empty">没有跳过项</div>';
+    r.skipped.forEach(function (s) {
+      h += '<div class="res-row"><div class="main"><div class="l1">' + esc(s.reason) + '</div><div class="l2">原行：' + esc(s.text) + '</div></div></div>';
+    });
+  } else {
+    var list = r.rows.filter(function (x) {
+      if (importState.tab === 'ok') return x.status === 'ok';
+      if (importState.tab === 'review') return x.status === 'review';
+      return true;
+    });
+    if (!list.length) h += '<div class="empty">没有符合条件的条目</div>';
+    list.forEach(function (x) {
+      var idx = r.rows.indexOf(x);
+      h += '<div class="res-row">' +
+        '<div class="cb"><input type="checkbox" ' + (x.selected ? 'checked' : '') + ' onchange="toggleImportRow(' + idx + ',this.checked)"></div>' +
+        '<div class="main">' +
+        '<div class="l1">' + esc(x.dateText) + '　<b>' + (x.isRest ? '休' : x.hoursText + 'h') + '</b>' +
+        (x.status === 'ok' ? ' <span class="badge ok">可导入</span>' : ' <span class="badge warn">需确认</span>') +
+        (x.cumOk ? ' <span class="badge">累计核对通过</span>' : '') +
+        (x.exist ? ' <span class="badge warn">已有记录' + (DB.settings.importSkipExisting ? '·跳过' : '·将覆盖') + '</span>' : '') +
+        '</div>' +
+        '<div class="l2">原文：' + esc(x.text) + (x.extras.length ? '　｜ 其他数字：' + x.extras.join(', ') : '') + '</div>' +
+        (x.problem.length ? '<div class="l2" style="color:var(--danger)">' + x.problem.map(esc).join('；') + '</div>' : '') +
+        '</div></div>';
+    });
+  }
+  h += '<div class="btn-row">' +
+    '<button class="btn ghost" onclick="importSelectAllOk()">全选可导入</button>' +
+    '<button class="btn primary" onclick="importApply()">导入选中（' + selCount + '）</button>' +
+    '</div>';
+  h += '</div>';
+
+  $('#import-result').innerHTML = h;
+}
+
+function setImportTab(t) { importState.tab = t; renderImportResult(); }
+function toggleImportRow(idx, checked) {
+  importState.result.rows[idx].selected = !!checked;
+  renderImportResult();
+}
+function importSelectAllOk() {
+  importState.result.rows.forEach(function (x) { if (x.status === 'ok') x.selected = true; });
+  renderImportResult();
+}
+
+function importApply() {
+  if (!importState) return;
+  var rows = importState.result.rows.filter(function (x) { return x.selected; });
+  if (!rows.length) { toast('没有选中任何条目', 'err'); return; }
+  var ds = DB.settings.defaultShift;
+  var written = 0;
+  rows.forEach(function (x) {
+    if (DB.settings.importSkipExisting && DB.days[x.date]) return;
+    var rec;
+    if (x.isRest) {
+      rec = { status: 'rest', entries: [], note: x.note || '', imported: true, updatedAt: Date.now() };
+    } else {
+      var startMin = (x.spanStart != null) ? x.spanStart : timeToMin(ds.start);
+      var endMin = startMin + x.minutes;
+      rec = {
+        status: 'work',
+        entries: [{ id: uid(), start: minToTime(startMin), end: minToTime(endMin), breakMinutes: 0 }],
+        note: x.note || '',
+        imported: true,
+        updatedAt: Date.now()
+      };
+    }
+    DB.days[x.date] = rec;
+    written++;
+  });
+  saveDB('导入便签');
+  toast('已导入 ' + written + ' 天', 'ok');
+  refreshAll();
+  renderImportResult();
+}
+/* ============================ 10. 设置页 ============================ */
+function secCard(title, hint, body, open) {
+  return '<div class="acc' + (open ? ' open' : '') + '"><div class="hd" onclick="this.parentNode.classList.toggle(\'open\')"><span>' + title +
+    '</span><span class="ar">›</span></div><div class="bd">' + (hint ? '<div class="hint" style="margin-bottom:8px">' + hint + '</div>' : '') + body + '</div></div>';
+}
+
+function renderSettings() {
+  var S = DB.settings;
+  var h = '';
+
+  /* ---------- 工作模式 ---------- */
+  h += '<div class="card"><div class="card-head"><h3>工作模式</h3></div>';
+  h += '<div class="seg"><button class="' + (S.mode === 'hourly' ? 'on' : '') + '" onclick="setMode(\'hourly\')">计时制（时薪）</button>' +
+    '<button class="' + (S.mode === 'monthly' ? 'on' : '') + '" onclick="setMode(\'monthly\')">月薪制</button></div>';
+  h += '<div class="hint" style="margin-top:8px">计时制：工资 = 工时 × 时薪（非工作日按加班单价）；月薪制：工资 = 月薪 − 请假扣款 + 加班费。切换不会改动已记录的工时。</div>';
+  h += '</div>';
+
+  /* ---------- 请假与未来状态 ---------- */
+  var ltRows = '';
+  (DB.wageMonthly.leaveTypes || []).forEach(function (t) {
+    ltRows += '<div class="inline" style="margin-bottom:8px">' +
+      '<input type="text" value="' + esc(t.name) + '" style="flex:1" onchange="ltField(\'' + esc(t.id) + '\',\'name\',this.value)">' +
+      '<input type="number" step="10" min="0" max="100" value="' + Math.round((Number(t.deductRatio) || 0) * 100) + '" style="flex:0 0 90px" onchange="ltField(\'' + esc(t.id) + '\',\'deductRatio\',this.value)" title="扣款比例 %">' +
+      '<span class="hint" style="flex:0 0 16px">%</span>' +
+      '<button class="btn sm danger-ghost" onclick="ltDel(\'' + esc(t.id) + '\')">删</button>' +
+      '</div>';
+  });
+  h += '<div class="card">' + secCard('请假与未来（状态怎么设置）',
+    '「工作 / 休息 / 请假」是手动记录的状态：在「日历」点某一天，或在「今日」页点当天记录，顶部切换成「请假」就标记好了。',
+    '<div class="section-title">请假类型（扣款比例）</div>' + ltRows +
+    '<button class="btn sm" onclick="ltAdd()">+ 新增请假类型</button>' +
+    '<div class="hint" style="margin-top:6px">扣款比例只在月薪制下扣工资；计时制记录请假时，由下面「带薪假计收入」决定算不算收入。</div>' +
+    '<div class="section-title" style="margin-top:12px">推导状态（自动，不用设置）</div>' +
+    '<div class="hint">' +
+    '· <b>未来</b>：日期晚于今天的天，自动显示为「未来」，默认不能填工时。<br>' +
+    '· <b>待业</b>：不在「在职区间」内的日子，自动算待业。<br>' +
+    '· <b>休息</b>：空缺日由「空缺日自动休息」开关决定是否自动算休息。' +
+    '</div>' +
+    '<div class="row"><label>允许未来录入</label><div class="grow"><div class="switch ' + (S.allowFutureInput ? 'on' : '') + '" onclick="toggleSwitch(\'allowFutureInput\')"></div></div></div>' +
+    '<div class="hint">默认关闭。关闭时未来日期只作为「未来」占位；打开后可以提前把未来某天记成工作 / 休息 / 请假，适合提前排班或预填工时。</div>' +
+    '<div class="row"><label>带薪假计收入</label><div class="grow"><div class="switch ' + (S.paidLeaveCountsIncome ? 'on' : '') + '" onclick="toggleSwitch(\'paidLeaveCountsIncome\')"></div></div></div>', true) + '</div>';
+
+  /* ---------- 外观 ---------- */
+  var TH = S.theme || 'auto';
+  h += '<div class="card"><div class="card-head"><h3>外观</h3></div>';
+  h += '<div class="seg">' +
+    '<button class="' + (TH === 'auto' ? 'on' : '') + '" onclick="setTheme(\'auto\')">跟随系统</button>' +
+    '<button class="' + (TH === 'light' ? 'on' : '') + '" onclick="setTheme(\'light\')">浅色</button>' +
+    '<button class="' + (TH === 'dark' ? 'on' : '') + '" onclick="setTheme(\'dark\')">深色</button></div>';
+  h += '<div class="hint" style="margin-top:8px">「跟随系统」会随手机的深色模式自动切换；选了浅色或深色则固定不变。</div>';
+  h += '</div>';
+
+  /* ---------- 计时制 ---------- */
+  var rateRows = '';
+  sortByFrom(DB.wageHourly.rates).forEach(function (r, i) {
+    rateRows += '<div class="inline" style="margin-bottom:8px">' +
+      '<input type="date" value="' + esc(r.from) + '" style="flex:1.2" onchange="rateField(' + i + ',\'from\',this.value)">' +
+      '<input type="number" step="0.5" min="0" inputmode="decimal" value="' + r.hourly + '" style="flex:1" oninput="rateInput(' + i + ',\'hourly\',this.value)" onchange="rateField(' + i + ',\'hourly\',this.value)" placeholder="时薪">' +
+      '<button class="btn sm danger-ghost" onclick="rateDel(' + i + ')">删</button>' +
+      '</div>';
+  });
+  var otRows = '';
+  [['weekday', '工作日加班'], ['weekend', '休息日'], ['holiday', '节假日']].forEach(function (p) {
+    var o = DB.wageHourly.ot[p[0]];
+    otRows += '<div class="row"><label>' + p[1] + '</label><div class="grow inline">' +
+      '<div class="switch ' + (o.enabled ? 'on' : '') + '" onclick="otToggle(\'' + p[0] + '\')"></div>' +
+      '<input type="number" step="0.5" min="0" inputmode="decimal" value="' + o.rate + '" style="flex:1" oninput="otInput(\'' + p[0] + '\',\'rate\',this.value)" onchange="otField(\'' + p[0] + '\',\'rate\',this.value)" placeholder="加班单价">' +
+      '<input type="date" value="' + esc(o.from) + '" style="flex:1.3" onchange="otField(\'' + p[0] + '\',\'from\',this.value)">' +
+      '</div></div>';
+  });
+  h += '<div class="card">' + secCard('计时制 · 时薪与加班单价',
+    '「从某日起生效」，同一天有多条时取最后一条。加班单价留 0 表示不单独计加班（全额按基本时薪算）。',
+    rateRows + '<button class="btn sm" onclick="rateAdd()">+ 新增时薪档</button>' +
+    '<div style="margin-top:12px">' + otRows + '</div>', true) + '</div>';
+
+  /* ---------- 月薪制 ---------- */
+  var salRows = '';
+  sortByFrom(DB.wageMonthly.salaries).forEach(function (r, i) {
+    salRows += '<div class="inline" style="margin-bottom:8px">' +
+      '<input type="date" value="' + esc(r.from) + '" style="flex:1.2" onchange="salField(' + i + ',\'from\',this.value)">' +
+      '<input type="number" step="100" min="0" inputmode="decimal" value="' + r.monthly + '" style="flex:1" oninput="salInput(' + i + ',\'monthly\',this.value)" onchange="salField(' + i + ',\'monthly\',this.value)" placeholder="月薪">' +
+      '<button class="btn sm danger-ghost" onclick="salDel(' + i + ')">删</button>' +
+      '</div>';
+  });
+  var M = DB.wageMonthly;
+  h += '<div class="card">' + secCard('月薪制 · 工资构成',
+    '日薪 = 月薪 ÷ 折算天数。折算天数默认 21.75（法定月平均计薪天数）。',
+    salRows + '<button class="btn sm" onclick="salAdd()">+ 新增月薪档</button>' +
+    '<div class="row" style="margin-top:12px"><label>折算天数</label><div class="grow">' +
+    '<select onchange="setDivisorMode(this.value)">' +
+    '<option value="fixed21.75"' + (M.dayDivisorMode === 'fixed21.75' ? ' selected' : '') + '>21.75（法定月平均计薪天数）</option>' +
+    '<option value="weekdays"' + (M.dayDivisorMode === 'weekdays' ? ' selected' : '') + '>当月实际工作日天数</option>' +
+    '<option value="custom"' + (M.dayDivisorMode === 'custom' ? ' selected' : '') + '>自定义</option>' +
+    '</select></div></div>' +
+    (M.dayDivisorMode === 'custom' ? '<div class="row"><label>自定义天数</label><div class="grow"><input type="number" step="0.25" min="1" value="' + M.customDivisor + '" onchange="updSettingNum(\'customDivisor\',this.value,\'wageMonthly\')"></div></div>' : '') +
+    '<div class="section-title" style="margin-top:12px">加班费</div>' +
+    '<div class="row"><label>计算方式</label><div class="grow"><select onchange="updSettingStr(\'otUnit\',this.value,\'wageMonthly\')">' +
+    '<option value="fixed"' + (M.otUnit === 'fixed' ? ' selected' : '') + '>固定时价（元/小时）</option>' +
+    '<option value="ratio"' + (M.otUnit === 'ratio' ? ' selected' : '') + '>按小时工资倍数</option>' +
+    '</select></div></div>' +
+    (M.otUnit === 'fixed'
+      ? '<div class="row"><label>加班时价</label><div class="grow"><input type="number" step="0.5" min="0" value="' + M.otFixed + '" onchange="updSettingNum(\'otFixed\',this.value,\'wageMonthly\')"></div></div>'
+      : '<div class="row"><label>倍数</label><div class="grow inline"><input type="number" step="10" min="100" value="' + M.otRatio + '" onchange="updSettingNum(\'otRatio\',this.value,\'wageMonthly\')"><span class="hint">%</span></div></div>'
+    ), false) + '</div>';
+
+  /* ---------- 通用 ---------- */
+  h += '<div class="card">' + secCard('通用规则', '',
+    '<div class="row"><label>标准工时</label><div class="grow inline"><input type="number" step="0.5" min="1" max="16" value="' + S.standardHours + '" onchange="updSettingNum(\'standardHours\',this.value)"><span class="hint">小时/天</span></div></div>' +
+    '<div class="row"><label>默认班次</label><div class="grow inline">' +
+    '<input type="time" value="' + esc(S.defaultShift.start) + '" onchange="updShift(\'start\',this.value)">' +
+    '<input type="time" value="' + esc(S.defaultShift.end) + '" onchange="updShift(\'end\',this.value)">' +
+    '</div></div>' +
+    '<div class="row"><label>班次休息</label><div class="grow inline"><input type="number" step="5" min="0" value="' + (S.defaultShift.breakMinutes || 0) + '" onchange="updShift(\'breakMinutes\',this.value)"><span class="hint">分钟</span></div></div>' +
+    '<div class="row"><label>一周开始</label><div class="grow"><select onchange="updSettingNum(\'firstDayOfWeek\',this.value)">' +
+    '<option value="1"' + (Number(S.firstDayOfWeek) === 1 ? ' selected' : '') + '>周一</option>' +
+    '<option value="0"' + (Number(S.firstDayOfWeek) === 0 ? ' selected' : '') + '>周日</option></select></div></div>' +
+    '<div class="row"><label>离职生效</label><div class="grow"><select onchange="updSettingNum(\'leaveStartOffset\',this.value)">' +
+    '<option value="0"' + (Number(S.leaveStartOffset) === 0 ? ' selected' : '') + '>离职当天起（当天即为待业）</option>' +
+    '<option value="1"' + (Number(S.leaveStartOffset) === 1 ? ' selected' : '') + '>离职次日起</option></select></div></div>' +
+    '<div class="row"><label>周末算加班</label><div class="grow"><div class="switch ' + (S.weekendIsOvertime ? 'on' : '') + '" onclick="toggleSwitch(\'weekendIsOvertime\')"></div></div></div>' +
+    '<div class="row"><label>空缺日自动休息</label><div class="grow"><div class="switch ' + (S.autoRestEnabled ? 'on' : '') + '" onclick="toggleSwitch(\'autoRestEnabled\')"></div></div></div>' +
+    '<div class="row"><label>金额小数位</label><div class="grow"><select onchange="updSettingNum(\'wageDecimals\',this.value)">' +
+    '<option value="0"' + (Number(S.wageDecimals) === 0 ? ' selected' : '') + '>0 位</option>' +
+    '<option value="1"' + (Number(S.wageDecimals) === 1 ? ' selected' : '') + '>1 位</option>' +
+    '<option value="2"' + (Number(S.wageDecimals) === 2 ? ' selected' : '') + '>2 位</option></select></div></div>' +
+    '<div class="row"><label>单日上限</label><div class="grow inline"><input type="number" step="1" min="8" max="24" value="' + S.maxDailyHoursWarn + '" onchange="updSettingNum(\'maxDailyHoursWarn\',this.value)"><span class="hint">小时（超出提示）</span></div></div>', false) + '</div>';
+
+  /* ---------- 在职区间 ---------- */
+  var empRows = '';
+  (DB.employers || []).forEach(function (e) {
+    empRows += '<div class="inline" style="margin-bottom:8px">' +
+      '<input type="text" value="' + esc(e.name) + '" style="flex:1" onchange="empField(\'' + esc(e.id) + '\',\'name\',this.value)">' +
+      '<button class="btn sm danger-ghost" onclick="empDel(\'' + esc(e.id) + '\')">删</button>' +
+      '</div>';
+  });
+  var perRows = '';
+  (DB.employPeriods || []).forEach(function (p) {
+    var opts = (DB.employers || []).map(function (e) {
+      return '<option value="' + esc(e.id) + '"' + (e.id === p.employerId ? ' selected' : '') + '>' + esc(e.name) + '</option>';
+    }).join('');
+    perRows += '<div style="margin-bottom:10px">' +
+      '<div class="inline" style="margin-bottom:6px"><select style="flex:1" onchange="periodField(\'' + esc(p.id) + '\',\'employerId\',this.value)">' + opts + '</select>' +
+      '<button class="btn sm danger-ghost" onclick="periodDel(\'' + esc(p.id) + '\')">删</button></div>' +
+      '<div class="inline"><input type="date" value="' + esc(p.start) + '" style="flex:1" onchange="periodField(\'' + esc(p.id) + '\',\'start\',this.value)">' +
+      '<span class="hint">→</span>' +
+      '<input type="date" value="' + (p.end || '') + '" style="flex:1" onchange="periodField(\'' + esc(p.id) + '\',\'end\',this.value)" placeholder="至今">' +
+      '</div></div>';
+  });
+  h += '<div class="card">' + secCard('在职区间（雇主）',
+    '只有落在在职区间内的日子才可能记为「工作」；区间之外自动视为「待业」。「结束日期」留空表示至今。',
+    '<div class="section-title" style="margin-top:0">雇主</div>' + empRows + '<button class="btn sm" onclick="empAdd()">+ 新增雇主</button>' +
+    '<div class="section-title" style="margin-top:12px">在职时段</div>' + perRows + '<button class="btn sm" onclick="periodAdd()">+ 新增在职时段</button>', false) + '</div>';
+
+  /* ---------- 节假日 ---------- */
+  var holRows = '';
+  Object.keys(DB.holidays).sort().forEach(function (d) {
+    holRows += '<div class="li"><div class="grow"><div class="t1">' + esc(d) + ' ' + weekText(d) + '</div>' +
+      '<div class="t2">' + (DB.holidays[d] === 'holiday' ? '法定节假日（按节假日加班单价）' : '调休补班（按工作日算）') + '</div></div>' +
+      '<button class="btn sm danger-ghost" onclick="holiDel(\'' + esc(d) + '\')">删</button></div>';
+  });
+  h += '<div class="card">' + secCard('法定节假日', '标记后该日的加班按「节假日」单价计算；「调休补班」则按工作日算。',
+    '<div class="inline" style="margin-bottom:10px"><input type="date" id="holi-date" style="flex:1">' +
+    '<select id="holi-type" style="flex:1"><option value="holiday">法定节假日</option><option value="workday">调休补班</option></select></div>' +
+    '<button class="btn sm" onclick="holiAdd()">+ 添加</button>' +
+    (holRows ? '<div style="margin-top:10px">' + holRows + '</div>' : '<div class="empty">还没有标记任何节假日</div>') +
+    '<div class="section-title" style="margin-top:12px">批量导入</div>' +
+    '<div class="hint" style="margin-bottom:6px">每行一个日期，可写 2026-10-01 或 10-01；行尾加「班」表示调休补班，不加则按法定节假日。</div>' +
+    '<textarea id="holi-bulk" rows="3" placeholder="2026-10-01&#10;2026-10-02&#10;2026-10-11 班"></textarea>' +
+    '<button class="btn sm" style="margin-top:6px" onclick="holiBulkAdd()">批量导入</button>', false) + '</div>';
+
+  /* ---------- 导入偏好 ---------- */
+  h += '<div class="card">' + secCard('导入偏好', '',
+    '<div class="row"><label>工时冲突</label><div class="grow"><select onchange="updSettingStr(\'importConflictRule\',this.value)">' +
+    '<option value="span"' + (S.importConflictRule === 'span' ? ' selected' : '') + '>以时段为准</option>' +
+    '<option value="hours"' + (S.importConflictRule === 'hours' ? ' selected' : '') + '>以工时列为准</option></select></div></div>' +
+    '<div class="row"><label>迟到自动扣</label><div class="grow"><div class="switch ' + (S.importAutoDeductLate ? 'on' : '') + '" onclick="toggleSwitch(\'importAutoDeductLate\')"></div></div></div>' +
+    '<div class="row"><label>跳过已有记录</label><div class="grow"><div class="switch ' + (S.importSkipExisting ? 'on' : '') + '" onclick="toggleSwitch(\'importSkipExisting\')"></div></div></div>' +
+    '<div class="row"><label>月合计核对</label><div class="grow"><div class="switch ' + (S.importVerifyCumulative ? 'on' : '') + '" onclick="toggleSwitch(\'importVerifyCumulative\')"></div></div></div>', false) + '</div>';
+
+  /* ---------- 备份 ---------- */
+  var snaps = [];
+  try { snaps = JSON.parse(localStorage.getItem(KEY_SNAP) || '[]'); } catch (e) { snaps = []; }
+  var snapRows = snaps.map(function (s, i) {
+    var t = new Date(s.t);
+    var timeText = t.getFullYear() + '-' + pad2(t.getMonth() + 1) + '-' + pad2(t.getDate()) + ' ' + pad2(t.getHours()) + ':' + pad2(t.getMinutes());
+    return '<div class="li"><div class="grow"><div class="t1">' + timeText + '</div><div class="t2">' + esc(s.reason || '自动快照') +
+      '　' + Math.round((s.payload || '').length / 1024) + ' KB</div></div>' +
+      '<button class="btn sm" onclick="restoreSnapshot(' + i + ')">恢复</button></div>';
+  }).join('');
+  var lastExp = DB.meta.lastExportAt ? new Date(DB.meta.lastExportAt) : null;
+  var lastExpText = lastExp ? (lastExp.getFullYear() + '-' + pad2(lastExp.getMonth() + 1) + '-' + pad2(lastExp.getDate()) + ' ' + pad2(lastExp.getHours()) + ':' + pad2(lastExp.getMinutes())) : '从未导出';
+  var dataSize = Math.round(JSON.stringify(DB).length / 1024);
+  h += '<div class="card">' + secCard('备份与恢复',
+    '数据只存在这台设备的浏览器里（localStorage）。换机、清缓存、卸载浏览器前务必先导出 JSON。',
+    '<div class="hint" style="margin-bottom:10px">上次导出：<b>' + lastExpText + '</b>　｜　当前数据量约 ' + dataSize + ' KB　｜　记录天数 ' + Object.keys(DB.days).length + ' 天</div>' +
+    '<div class="btn-row" style="margin-top:0"><button class="btn primary" onclick="exportBackup()">导出 JSON</button>' +
+    '<button class="btn" onclick="document.getElementById(\'imp-file\').click()">导入 JSON</button></div>' +
+    '<input type="file" id="imp-file" accept=".json,application/json" style="display:none" onchange="importBackupFile(this)">' +
+    '<div class="btn-row"><button class="btn" onclick="exportCSV()">导出 CSV（Excel 可开）</button>' +
+    '<button class="btn" onclick="exportMonthText()">复制本月文字</button></div>' +
+    '<div class="section-title">自动快照（每次保存前）</div>' +
+    (snapRows || '<div class="empty">还没有快照</div>'), false) + '</div>';
+
+  /* ---------- 安全 ---------- */
+  var lock = getLockCfg();
+  h += '<div class="card">' + secCard('数字锁',
+    '开启后每次打开网站需要输入 4 位 PIN。PIN 只做简单遮挡，不能替代系统锁屏。',
+    '<div class="row"><label>启用</label><div class="grow"><div class="switch ' + (lock.enabled ? 'on' : '') + '" onclick="toggleLock()"></div></div></div>' +
+    '<div class="row"><label>PIN</label><div class="grow"><input type="text" inputmode="numeric" maxlength="4" placeholder="' + (lock.pin ? '已设置（输入可修改）' : '未设置') + '" onchange="setPin(this.value)"></div></div>' +
+    '<div class="row"><label>切回前台再锁</label><div class="grow"><select onchange="setLockTimeout(this.value)">' +
+    [0, 1, 5, 15].map(function (v) {
+      return '<option value="' + v + '"' + (Number(lock.timeoutMinutes || 0) === v ? ' selected' : '') + '>' +
+        (v === 0 ? '不自动锁' : v + ' 分钟后') + '</option>';
+    }).join('') + '</select></div></div>' +
+    ((lock.enabled && lock.pin) ? '<button class="btn sm" onclick="lockNow()">立即锁定</button>' : ''), false) + '</div>';
+
+  /* ---------- 危险区 ---------- */
+  h += '<div class="card"><div class="card-head"><h3 style="color:var(--danger)">危险操作</h3></div>' +
+    '<div class="hint" style="margin-bottom:10px">清空后所有记录、设置、工资档位都会被删除，只能靠之前导出的 JSON 恢复。建议先「导出备份」。</div>' +
+    '<div class="row"><label>确认</label><div class="grow"><input type="text" id="wipe-confirm" placeholder="输入「删除」以解锁按钮" oninput="checkWipeInput(this.value)"></div></div>' +
+    '<button class="btn danger-ghost block" id="wipe-btn" disabled onclick="wipeAll()" style="opacity:.5">清空所有数据</button></div>';
+
+  /* ---------- 添加到桌面 ---------- */
+  var instBody;
+  if (isStandalone()) {
+    instBody = '<div class="hint">当前已作为独立应用从桌面图标运行，刷新、断网都不影响使用。</div>';
+  } else if (isSecureCtx()) {
+    instBody = (deferredPrompt ? '<button class="btn primary block" onclick="installApp()">安装到桌面</button>' : '') +
+      '<div class="hint"' + (deferredPrompt ? ' style="margin-top:8px"' : '') + '>' + installManualSteps() + '</div>' +
+      '<div class="hint" style="margin-top:8px">装上桌面后会像普通 App 一样独立打开，可断网使用。</div>';
+  } else {
+    instBody = '<div class="hint">当前是电脑局域网试用地址（' + location.protocol + '//' + location.host + '），手机浏览器会把它当成普通网页，不提供安装入口，离线缓存也无法生效。<br>部署到 GitHub Pages（HTTPS）后，这里会出现「安装到桌面」按钮，一键装成桌面图标。</div>' +
+      '<button class="btn block" style="margin-top:8px" onclick="installApp()">查看手动添加方法</button>';
+  }
+  h += '<div class="card">' + secCard('添加到桌面', '把这个工具装成手机桌面上的图标，不用每次打开浏览器输网址。', instBody, true) + '</div>';
+
+  /* ---------- 关于 ---------- */
+  h += '<div class="card"><div class="card-head"><h3>关于</h3></div>' +
+    '<div class="row"><label>版本</label><div class="grow" style="text-align:right">v1.0.3</div></div>' +
+    '<div class="row"><label>数据存储</label><div class="grow" style="text-align:right">本机浏览器（localStorage）</div></div>' +
+    '<div class="row"><label>记录条数</label><div class="grow" style="text-align:right">' + Object.keys(DB.days).length + ' 天</div></div>' +
+    '<div class="row"><label>已生成快照</label><div class="grow" style="text-align:right">' + getSnapshots().length + ' 份</div></div>' +
+    '<div class="hint" style="margin-top:8px">数据不上传任何服务器；换手机或清浏览器数据前，请先导出 JSON 备份。装上主屏幕后可离线使用。</div></div>';
+
+  h += '<div class="hint" style="text-align:center;margin:6px 0 20px">工时记录 v1.0.3 · 本地存储 · 可离线使用</div>';
+
+  /* 重建设置页时保持滚动位置，避免改一项就跳回顶部 */
+  var sy = window.pageYOffset || document.documentElement.scrollTop || 0;
+  $('#settings-body').innerHTML = h;
+  if (sy) {
+    window.scrollTo(0, sy);
+    setTimeout(function () { window.scrollTo(0, sy); }, 0);
+  }
+}
+
+/* ---------- 安装到桌面 ---------- */
+var deferredPrompt = null;
+var installEvtBound = false;
+
+function isStandalone() {
+  return (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+    window.navigator.standalone === true;
+}
+function isIos() {
+  return /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+}
+function isSecureCtx() {
+  return location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+}
+function installManualSteps() {
+  if (isIos()) return '在 Safari 中打开本页 → 点底部的「分享」按钮 → 选择「添加到主屏幕」→ 右上角「添加」。';
+  return '在浏览器右上角菜单（⋮）中选择「添加到主屏幕」或「安装应用」。微信/QQ 内置浏览器不支持，请复制链接到系统浏览器打开。';
+}
+function initInstall() {
+  if (installEvtBound) return;
+  installEvtBound = true;
+  window.addEventListener('beforeinstallprompt', function (e) {
+    e.preventDefault();
+    deferredPrompt = e;
+    if (currentTab === 'settings') renderSettings();
+  });
+  window.addEventListener('appinstalled', function () {
+    deferredPrompt = null;
+    toast('已添加到桌面', 'ok');
+    if (currentTab === 'settings') renderSettings();
+  });
+}
+function installApp() {
+  if (deferredPrompt) {
+    var p = deferredPrompt;
+    deferredPrompt = null;
+    p.prompt();
+    if (p.userChoice && p.userChoice.then) {
+      p.userChoice.then(function (r) {
+        if (r && r.outcome === 'accepted') toast('正在安装…', 'ok');
+        if (currentTab === 'settings') renderSettings();
+      }).catch(function () {});
+    }
+    return;
+  }
+  toast(isIos() ? 'Safari：底部「分享」→「添加到主屏幕」→「添加」' : '浏览器右上角 ⋮ →「添加到主屏幕」或「安装应用」', 'info');
+}
+
+function checkWipeInput(v) {
+  var btn = $('#wipe-btn');
+  if (!btn) return;
+  var ok = (v || '').trim() === '删除';
+  btn.disabled = !ok;
+  btn.style.opacity = ok ? '1' : '.5';
+}
+
+function setLockTimeout(v) {
+  var cfg = getLockCfg();
+  cfg.timeoutMinutes = Number(v) || 0;
+  saveLockCfg(cfg);
+  toast('已设置' + (Number(v) ? ' ' + v + ' 分钟后自动锁定' : '为不自动锁定'), 'ok');
+}
+
+function holiBulkAdd() {
+  var ta = $('#holi-bulk');
+  if (!ta || !ta.value.trim()) { toast('请先粘贴日期', 'err'); return; }
+  var y = todayStr().slice(0, 4);
+  var added = 0;
+  ta.value.split(/\n+/).forEach(function (line) {
+    var s = (line || '').trim();
+    if (!s) return;
+    var isWork = /班/.test(s);
+    var m = s.match(/(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})/);
+    var ds = null;
+    if (m) ds = m[1] + '-' + pad2(Number(m[2])) + '-' + pad2(Number(m[3]));
+    else {
+      var m2 = s.match(/^(\d{1,2})[-\/.](\d{1,2})$/);
+      if (m2) ds = y + '-' + pad2(Number(m2[1])) + '-' + pad2(Number(m2[2]));
+    }
+    if (!ds) return;
+    DB.holidays[ds] = isWork ? 'workday' : 'holiday';
+    added++;
+  });
+  if (!added) { toast('没识别出日期，格式如 2026-10-01', 'err'); return; }
+  saveDB('批量导入节假日');
+  toast('已导入 ' + added + ' 天', 'ok');
+  renderSettings();
+  renderCalendar();
+  renderStats();
+}
+
+/* ---------- 设置项处理 ---------- */
+function setMode(m) {
+  DB.settings.mode = m;
+  saveDB('切换工作模式');
+  toast('已切换到' + (m === 'hourly' ? '计时制' : '月薪制'), 'ok');
+  refreshAll();
+}
+
+/* 外观主题：auto=跟随系统 / light / dark，写入 settings.theme 并即时生效 */
+function applyTheme() {
+  var t = (DB && DB.settings && DB.settings.theme) || 'auto';
+  var root = document.documentElement;
+  if (t === 'dark' || t === 'light') root.setAttribute('data-theme', t);
+  else root.removeAttribute('data-theme');
+  var isDark = t === 'dark' ||
+    (t === 'auto' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+  var meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', isDark ? '#000000' : '#F5A623');
+}
+function setTheme(t) {
+  DB.settings.theme = t;
+  saveDB('切换外观');
+  applyTheme();
+  renderSettings();
+  toast('外观已切换为' + ({ auto: '跟随系统', light: '浅色', dark: '深色' }[t] || t), 'ok');
+}
+function updSettingNum(key, val, target) {
+  var obj = target ? DB[target] : DB.settings;
+  obj[key] = Number(val);
+  saveDB('修改设置');
+  refreshAll();
+}
+function updSettingStr(key, val, target) {
+  var obj = target ? DB[target] : DB.settings;
+  obj[key] = val;
+  saveDB('修改设置');
+  refreshAll();
+}
+function updShift(key, val) {
+  DB.settings.defaultShift[key] = key === 'breakMinutes' ? Number(val) || 0 : val;
+  saveDB('修改默认班次');
+  toast('默认班次已更新', 'ok');
+  refreshAll();
+}
+function toggleSwitch(key) {
+  DB.settings[key] = !DB.settings[key];
+  saveDB('切换设置');
+  renderSettings();
+  if (key === 'weekendIsOvertime' || key === 'autoRestEnabled') { renderToday(); renderCalendar(); renderStats(); }
+}
+
+function rateAdd() {
+  var rs = sortByFrom(DB.wageHourly.rates);
+  var last = rs[rs.length - 1];
+  DB.wageHourly.rates.push({ from: todayStr(), hourly: last ? last.hourly : 20 });
+  saveDB('新增时薪档');
+  renderSettings();
+}
+function rateDel(i) {
+  var rs = sortByFrom(DB.wageHourly.rates);
+  if (rs.length <= 1) { toast('至少要保留一条时薪', 'err'); return; }
+  var target = rs[i];
+  DB.wageHourly.rates = DB.wageHourly.rates.filter(function (x) { return x !== target; });
+  saveDB('删除时薪档');
+  renderSettings(); refreshAll();
+}
+/* 输入过程中先轻量落盘：手机上即使 change 不触发，改动也不会丢 */
+function liveSave() {
+  DB.meta.lastModified = Date.now();
+  try { localStorage.setItem(KEY_DATA, JSON.stringify(DB)); } catch (e) { }
+}
+function rateInput(i, key, val) {
+  var rs = sortByFrom(DB.wageHourly.rates);
+  if (!rs[i]) return;
+  rs[i][key] = key === 'hourly' ? (String(val).trim() === '' ? 0 : (Number(val) || 0)) : val;
+  DB.wageHourly.rates = rs;
+  liveSave();
+}
+function rateField(i, key, val) {
+  var rs = sortByFrom(DB.wageHourly.rates);
+  if (!rs[i]) return;
+  var target = rs[i];
+  target[key] = key === 'hourly' ? (String(val).trim() === '' ? 0 : (Number(val) || 0)) : val;
+  DB.wageHourly.rates = rs;
+  saveDB('修改时薪');
+  renderSettings(); refreshAll();
+  if (key === 'hourly') {
+    toast('时薪已改为 ' + target.hourly + ' 元/小时' + (target.from ? '（' + target.from + ' 起生效）' : ''), 'ok');
+  } else {
+    toast('生效日期已改为 ' + target.from, 'ok');
+  }
+}
+function otToggle(tier) {
+  var o = DB.wageHourly.ot[tier];
+  o.enabled = !o.enabled;
+  if (o.enabled && !o.rate) o.rate = Number(DB.settings.standardHours) ? hourlyRateAt(todayStr()) : 0;
+  saveDB('切换加班单价');
+  renderSettings(); refreshAll();
+}
+function otInput(tier, key, val) {
+  var o = DB.wageHourly.ot[tier];
+  o[key] = key === 'rate' ? (String(val).trim() === '' ? 0 : (Number(val) || 0)) : val;
+  liveSave();
+}
+function otField(tier, key, val) {
+  var o = DB.wageHourly.ot[tier];
+  o[key] = key === 'rate' ? (String(val).trim() === '' ? 0 : (Number(val) || 0)) : val;
+  saveDB('修改加班单价');
+  refreshAll();
+  if (key === 'rate') toast('加班单价已改为 ' + o.rate + ' 元/小时', 'ok');
+}
+function salAdd() {
+  var rs = sortByFrom(DB.wageMonthly.salaries);
+  var last = rs[rs.length - 1];
+  DB.wageMonthly.salaries.push({ from: todayStr(), monthly: last ? last.monthly : 5000 });
+  saveDB('新增月薪档');
+  renderSettings();
+}
+function salDel(i) {
+  var rs = sortByFrom(DB.wageMonthly.salaries);
+  if (rs.length <= 1) { toast('至少要保留一条月薪', 'err'); return; }
+  var target = rs[i];
+  DB.wageMonthly.salaries = DB.wageMonthly.salaries.filter(function (x) { return x !== target; });
+  saveDB('删除月薪档');
+  renderSettings(); refreshAll();
+}
+function salInput(i, key, val) {
+  var rs = sortByFrom(DB.wageMonthly.salaries);
+  if (!rs[i]) return;
+  rs[i][key] = key === 'monthly' ? (String(val).trim() === '' ? 0 : (Number(val) || 0)) : val;
+  DB.wageMonthly.salaries = rs;
+  liveSave();
+}
+function salField(i, key, val) {
+  var rs = sortByFrom(DB.wageMonthly.salaries);
+  if (!rs[i]) return;
+  var target = rs[i];
+  target[key] = key === 'monthly' ? (String(val).trim() === '' ? 0 : (Number(val) || 0)) : val;
+  DB.wageMonthly.salaries = rs;
+  saveDB('修改月薪');
+  renderSettings(); refreshAll();
+  toast(key === 'monthly' ? ('月薪已改为 ' + target.monthly + ' 元') : ('生效日期已改为 ' + target.from), 'ok');
+}
+function setDivisorMode(m) { DB.wageMonthly.dayDivisorMode = m; saveDB('修改折算方式'); renderSettings(); refreshAll(); }
+function ltAdd() {
+  DB.wageMonthly.leaveTypes.push({ id: uid(), name: '请假', deductRatio: 1 });
+  saveDB('新增请假类型');
+  renderSettings();
+}
+function ltDel(id) {
+  DB.wageMonthly.leaveTypes = DB.wageMonthly.leaveTypes.filter(function (x) { return x.id !== id; });
+  saveDB('删除请假类型');
+  renderSettings();
+}
+function ltField(id, key, val) {
+  DB.wageMonthly.leaveTypes.forEach(function (x) {
+    if (x.id === id) x[key] = key === 'deductRatio' ? (Number(val) || 0) / 100 : val;
+  });
+  saveDB('修改请假类型');
+  renderSettings(); refreshAll();
+}
+function empAdd() {
+  DB.employers.push({ id: uid(), name: '新公司', startDate: todayStr(), endDate: null });
+  saveDB('新增雇主');
+  renderSettings();
+}
+function empField(id, key, val) {
+  DB.employers.forEach(function (e) { if (e.id === id) e[key] = val; });
+  saveDB('修改雇主');
+  renderSettings(); refreshAll();
+}
+function empDel(id) {
+  askYesNo('删除该雇主？相关在职时段也会一并删除（已有记录不会丢）。', { ok: '删除', danger: true }).then(function (ok) {
+    if (!ok) return;
+    DB.employers = DB.employers.filter(function (e) { return e.id !== id; });
+    DB.employPeriods = DB.employPeriods.filter(function (p) { return p.employerId !== id; });
+    saveDB('删除雇主');
+    renderSettings(); refreshAll();
+  });
+}
+function periodAdd() {
+  var emp = (DB.employers || [])[0];
+  if (!emp) { toast('请先添加雇主', 'err'); return; }
+  DB.employPeriods.push({ id: uid(), employerId: emp.id, start: todayStr(), end: null });
+  saveDB('新增在职时段');
+  renderSettings(); refreshAll();
+}
+function periodField(id, key, val) {
+  DB.employPeriods.forEach(function (p) {
+    if (p.id !== id) return;
+    if (key === 'start') p.start = val;
+    else if (key === 'end') {
+      /* 离职日期按「生效偏移」换算成在职最后一天 */
+      if (!val) p.end = null;
+      else {
+        var d = strToDate(val);
+        d.setDate(d.getDate() - (Number(DB.settings.leaveStartOffset) === 0 ? 0 : 1));
+        p.end = dateToStr(d);
+      }
+    } else p[key] = val;
+  });
+  saveDB('修改在职时段');
+  renderSettings(); refreshAll();
+}
+function periodDel(id) {
+  askYesNo('删除该在职时段？删除后这段时间会变成「待业」。', { ok: '删除', danger: true }).then(function (ok) {
+    if (!ok) return;
+    DB.employPeriods = DB.employPeriods.filter(function (p) { return p.id !== id; });
+    saveDB('删除在职时段');
+    renderSettings(); refreshAll();
+  });
+}
+function holiAdd() {
+  var d = $('#holi-date').value;
+  var t = $('#holi-type').value;
+  if (!d) { toast('请选择日期', 'err'); return; }
+  DB.holidays[d] = t;
+  saveDB('添加节假日');
+  renderSettings(); refreshAll();
+  toast('已标记', 'ok');
+}
+function holiDel(d) {
+  delete DB.holidays[d];
+  saveDB('删除节假日');
+  renderSettings(); refreshAll();
+}
+function wipeAll() {
+  askYesNo('确定清空所有数据？此操作无法撤销。建议先导出 JSON 备份。', { ok: '继续', danger: true, title: '清空所有数据' }).then(function (ok) {
+    if (!ok) return;
+    askYesNo('再确认一次：所有工时记录、工资设置都会被删除。', { ok: '确认清空', danger: true, title: '第二次确认' }).then(function (ok2) {
+      if (!ok2) return;
+      localStorage.removeItem(KEY_DATA);
+      localStorage.removeItem(KEY_SNAP);
+      toast('已清空，正在重新加载', 'ok');
+      setTimeout(function () { location.reload(); }, 600);
+    });
+  });
+}
+/* ============================ 11. 备份 / 导出 ============================ */
+function downloadFile(name, content, type) {
+  try {
+    var blob = new Blob([content], { type: type || 'application/octet-stream' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url; a.download = name;
+    document.body.appendChild(a); a.click();
+    setTimeout(function () { document.body.removeChild(a); URL.revokeObjectURL(url); }, 400);
+    return true;
+  } catch (e) {
+    toast('导出失败：' + e.message, 'err');
+    return false;
+  }
+}
+function stampStr() {
+  var d = new Date();
+  return d.getFullYear() + pad2(d.getMonth() + 1) + pad2(d.getDate()) + '_' + pad2(d.getHours()) + pad2(d.getMinutes());
+}
+
+function exportBackup() {
+  var payload = JSON.stringify(DB, null, 1);
+  if (downloadFile('工时记录_' + stampStr() + '.json', payload, 'application/json')) {
+    DB.meta.lastExportAt = Date.now();
+    saveDB('记录导出时间');
+    toast('已导出，请保存到网盘或电脑', 'ok');
+    renderSettings();
+  }
+}
+
+function importBackupFile(input) {
+  var f = input.files && input.files[0];
+  if (!f) return;
+  var reader = new FileReader();
+  reader.onload = function () {
+    var obj = null;
+    try { obj = JSON.parse(String(reader.result)); } catch (e) { obj = null; }
+    if (!obj || !obj.days || !obj.settings) {
+      toast('文件格式不对，不是本应用的备份', 'err');
+      input.value = '';
+      return;
+    }
+    askYesNo('导入备份会用文件内容覆盖当前全部数据（当前 ' + Object.keys(DB.days).length + ' 天记录）。已自动保存一份快照，是否继续？',
+      { ok: '导入并覆盖', danger: true, title: '导入备份' }).then(function (ok) {
+      if (!ok) { input.value = ''; return; }
+      takeSnapshot('导入备份前');
+      DB = migrate(obj);
+      saveDB('导入备份');
+      toast('导入成功，正在重新加载', 'ok');
+      setTimeout(function () { location.reload(); }, 700);
+    });
+  };
+  reader.readAsText(f);
+}
+
+function exportCSV() {
+  var rows = [['日期', '星期', '状态', '工时(小时)', '加班(小时)', '金额(元)', '备注', '雇主']];
+  var keys = Object.keys(DB.days).sort();
+  keys.forEach(function (ds) {
+    var info = dayInfo(ds);
+    var b = statusBucket(info);
+    var p = employPeriodAt(ds);
+    var empName = p ? ((employerById(p.employerId) || {}).name || '') : '';
+    var stText = { work: '工作', rest: '休息', unemp: '待业', leave: '请假', future: '未来' }[b] || '';
+    var otMin = 0, amount = 0;
+    if (DB.settings.mode === 'hourly') {
+      var h = payHourly(ds, info.status, info.minutes, info.rec);
+      otMin = h.otMin; amount = h.total;
+    } else {
+      var tier = otTierOf(ds, info.status);
+      otMin = info.minutes > 0 ? ((tier === 'weekday') ? Math.max(0, info.minutes - (Number(DB.settings.standardHours) || 8) * 60) : info.minutes) : 0;
+      amount = (info.status === 'work' ? daySalaryOf(ds) : 0) - payMonthlyDay(ds, info).deduct + otMin / 60 * monthlyOtRate(ds);
+    }
+    rows.push([ds, WEEK_CN[weekdayOf(ds)], stText, trimNum(info.minutes / 60), trimNum(otMin / 60),
+      amount ? moneyText(amount) : '', (info.rec && info.rec.note) || '', empName]);
+  });
+  var csv = rows.map(function (r) {
+    return r.map(function (c) {
+      var s = String(c == null ? '' : c);
+      return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+    }).join(',');
+  }).join('\r\n');
+  if (downloadFile('工时记录_' + stampStr() + '.csv', '\ufeff' + csv, 'text/csv;charset=utf-8')) toast('CSV 已导出', 'ok');
+}
+
+function getSnapshots() {
+  try { return JSON.parse(localStorage.getItem(KEY_SNAP) || '[]'); } catch (e) { return []; }
+}
+
+function monthTextOf(r) {
+  var lines = [];
+  lines.push(r.ym + ' 工时汇总（' + (r.mode === 'hourly' ? '计时制' : '月薪制') + '）');
+  lines.push('工时合计：' + trimNum(r.workMin / 60) + ' 小时；加班：' + trimNum(r.otMin / 60) + ' 小时');
+  lines.push('工作 ' + r.workDays + ' 天 / 休息 ' + r.restDays + ' 天 / 请假 ' + r.leaveDays + ' 天 / 待业 ' + r.unempDays + ' 天');
+  if (r.mode === 'hourly') lines.push('基本工资 ¥' + moneyText(r.base) + '，加班工资 ¥' + moneyText(r.otPay));
+  else lines.push('月薪 ¥' + moneyText(r.salary) + '，请假扣款 ¥' + moneyText(r.deduct) + '，加班费 ¥' + moneyText(r.otPay));
+  lines.push('应发合计：¥' + moneyText(r.total));
+  return lines.join('\n');
+}
+function exportMonthText() {
+  var r = computeMonth(ymNow(), 'all');
+  if (fallbackCopy(monthTextOf(r))) toast('本月汇总文字已复制', 'ok');
+}
+
+function restoreSnapshot(i) {
+  var snaps = [];
+  try { snaps = JSON.parse(localStorage.getItem(KEY_SNAP) || '[]'); } catch (e) { snaps = []; }
+  var s = snaps[i];
+  if (!s) { toast('快照不存在', 'err'); return; }
+  askYesNo('恢复这份快照会用它的内容覆盖当前数据，是否继续？', { ok: '恢复', danger: true, title: '恢复快照' }).then(function (ok) {
+    if (!ok) return;
+    takeSnapshot('恢复快照前');
+    try {
+      DB = migrate(JSON.parse(s.payload));
+      saveDB('恢复快照');
+      toast('已恢复，正在重新加载', 'ok');
+      setTimeout(function () { location.reload(); }, 700);
+    } catch (e) {
+      toast('快照损坏，无法恢复', 'err');
+    }
+  });
+}
+
+/* ============================ 12. 数字锁 ============================ */
+var lockInput = '';
+function getLockCfg() {
+  try { return JSON.parse(localStorage.getItem(KEY_LOCK) || '{"enabled":false,"pin":""}'); }
+  catch (e) { return { enabled: false, pin: '' }; }
+}
+function saveLockCfg(cfg) { localStorage.setItem(KEY_LOCK, JSON.stringify(cfg)); }
+
+function toggleLock() {
+  var cfg = getLockCfg();
+  if (!cfg.enabled && !cfg.pin) { toast('请先设置 4 位 PIN', 'err'); return; }
+  cfg.enabled = !cfg.enabled;
+  saveLockCfg(cfg);
+  renderSettings();
+  toast(cfg.enabled ? '数字锁已开启' : '数字锁已关闭', 'ok');
+}
+function setPin(v) {
+  var digits = String(v || '').replace(/\D/g, '').slice(0, 4);
+  if (digits.length !== 4) { toast('PIN 必须是 4 位数字', 'err'); renderSettings(); return; }
+  var cfg = getLockCfg();
+  cfg.pin = digits;
+  saveLockCfg(cfg);
+  toast('PIN 已设置', 'ok');
+  renderSettings();
+}
+function lockNow() { lockInput = ''; renderLockDots(); showLock(); }
+
+function buildKeypad() {
+  var box = $('#lock-keypad');
+  if (!box || box.dataset.built) return;
+  var html = '';
+  for (var i = 1; i <= 9; i++) html += '<button onclick="lockKey(\'' + i + '\')">' + i + '</button>';
+  html += '<button class="fn" onclick="lockClear()">清空</button>';
+  html += '<button onclick="lockKey(\'0\')">0</button>';
+  html += '<button class="fn" onclick="lockDel()">⌫</button>';
+  box.innerHTML = html;
+  box.dataset.built = '1';
+}
+function renderLockDots() {
+  var box = $('#lock-dots');
+  if (!box) return;
+  var h = '';
+  for (var i = 0; i < 4; i++) h += '<i class="' + (i < lockInput.length ? 'f' : '') + '"></i>';
+  box.innerHTML = h;
+}
+function showLock() {
+  buildKeypad();
+  renderLockDots();
+  $('#lock-warn').textContent = '';
+  $('#lock-screen').classList.add('on');
+}
+function hideLock() { $('#lock-screen').classList.remove('on'); }
+function lockKey(d) {
+  if (lockInput.length >= 4) return;
+  lockInput += d;
+  renderLockDots();
+  if (lockInput.length === 4) setTimeout(checkPin, 120);
+}
+function lockDel() { lockInput = lockInput.slice(0, -1); renderLockDots(); }
+function lockClear() { lockInput = ''; renderLockDots(); }
+function checkPin() {
+  var cfg = getLockCfg();
+  if (lockInput === cfg.pin) {
+    hideLock();
+    lockInput = '';
+    renderLockDots();
+  } else {
+    $('#lock-warn').textContent = 'PIN 不对，再试一次';
+    lockInput = '';
+    renderLockDots();
+  }
+}
+
+/* ============================ 13. 路由 / 刷新 / 启动 ============================ */
+var currentTab = 'today';
+function switchTab(name) {
+  currentTab = name;
+  $$('.page').forEach(function (p) { p.classList.remove('active'); });
+  var page = $('#page-' + name);
+  if (page) page.classList.add('active');
+  $$('#tabbar button').forEach(function (b) { b.classList.toggle('on', b.dataset.tab === name); });
+  if (name === 'today') renderToday();
+  else if (name === 'calendar') renderCalendar();
+  else if (name === 'stats') { initStatsControls(); renderStats(); }
+  else if (name === 'import') { initImportControls(); renderImportYearHint(); renderImportResult(); }
+  else if (name === 'settings') renderSettings();
+  window.scrollTo(0, 0);
+}
+
+function refreshAll() {
+  renderToday();
+  renderCalendar();
+  if (currentTab === 'stats') renderStats();
+  if (currentTab === 'settings') renderSettings();
+}
+
+function toggleMode() {
+  DB.settings.mode = DB.settings.mode === 'hourly' ? 'monthly' : 'hourly';
+  saveDB('切换工作模式');
+  toast('已切换到' + (DB.settings.mode === 'hourly' ? '计时制' : '月薪制'), 'ok');
+  refreshAll();
+  if (currentTab === 'settings') renderSettings();
+}
+
+/* ---------- Service Worker ---------- */
+var swReg = null;
+function showUpdateBar() {
+  var bar = $('#update-bar');
+  if (bar) bar.classList.add('on');
+}
+function applyUpdate() {
+  var bar = $('#update-bar');
+  if (bar) bar.classList.remove('on');
+  if (swReg && swReg.waiting) {
+    swReg.waiting.postMessage({ type: 'SKIP_WAITING' });
+    setTimeout(function () { location.reload(); }, 400);
+  } else {
+    location.reload();
+  }
+}
+function registerSW() {
+  if (!('serviceWorker' in navigator)) return;
+  if (location.protocol === 'file:') return;  /* file:// 下不注册，避免报错 */
+  navigator.serviceWorker.register('./sw.js').then(function (reg) {
+    swReg = reg;
+    if (reg.waiting) showUpdateBar();
+    reg.addEventListener('updatefound', function () {
+      var nw = reg.installing;
+      if (!nw) return;
+      nw.addEventListener('statechange', function () {
+        if (nw.state === 'installed' && navigator.serviceWorker.controller) showUpdateBar();
+      });
+    });
+    /* 每次启动检查一次更新 */
+    setTimeout(function () { try { reg.update(); } catch (e) {} }, 3000);
+  }).catch(function (e) {
+    console.warn('SW 注册失败', e);
+  });
+}
+
+/* ---------- 启动 ---------- */
+function boot() {
+  applyTheme();
+  initImportControls();
+  renderImportYearHint();
+  renderToday();
+  renderCalendar();
+  initStatsControls();
+  renderStats();
+  renderSettings();
+
+  /* 首次打开：给出示例数据提示 */
+  if (!DB.meta.installedAt) { DB.meta.installedAt = Date.now(); saveDB('首次启动'); }
+  if (Object.keys(DB.days).length === 0 && !localStorage.getItem(KEY_DATA + ':seen')) {
+    localStorage.setItem(KEY_DATA + ':seen', '1');
+    setTimeout(function () {
+      toast('已按「井上华翔 / 2026-07-23 入职 / 时薪20」预置设置，可在设置里改', 'info');
+    }, 600);
+  }
+
+  var cfg = getLockCfg();
+  if (cfg.enabled && cfg.pin) showLock();
+  initInstall();
+  registerSW();
+
+  /* 跨天自动刷新 + 切后台自动锁 */
+  var lastDay = todayStr();
+  var hiddenAt = 0;
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'hidden') {
+      hiddenAt = Date.now();
+      return;
+    }
+    /* 回到前台 */
+    var lc = getLockCfg();
+    var tmo = Number(lc.timeoutMinutes || 0) * 60000;
+    if (lc.enabled && lc.pin && tmo > 0 && hiddenAt && (Date.now() - hiddenAt) > tmo) {
+      lockNow();
+    }
+    hiddenAt = 0;
+    if (todayStr() !== lastDay) {
+      lastDay = todayStr();
+      refreshAll();
+    }
+  });
+}
+
+document.addEventListener('DOMContentLoaded', boot);
+</script>
+</body>
+</html>
